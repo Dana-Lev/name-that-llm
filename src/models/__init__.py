@@ -4,6 +4,7 @@ from src.models.balance import Balanced
 from src.models.blend import LogProbBlend
 from src.models.glm_model import GatedGLMBlend
 from src.models.linear import build_llm_logreg, build_style_logreg, build_tfidf_logreg
+from src.models.offsets import GLM_BLEND_OFFSETS, Offset
 from src.models.pool_model import build_pool_tfidf_logreg
 from src.models.transformer import SavedEncoder, build_deberta_base, build_deberta_small
 
@@ -147,6 +148,15 @@ def build_pool_glm_balanced_blend():
     return Balanced(build_pool_glm_blend)
 
 
+def build_pool_glm_offset_blend():
+    """The GLM blend with fixed per-model offsets learned on train.csv
+    (src/models/offsets.py): 0.641 on held-out folds against 0.626. Unlike
+    pool_glm_balanced_blend it assumes nothing about how many passages of
+    each model the test set has. Same inputs as pool_glm_blend.
+    """
+    return Offset(build_pool_glm_blend, GLM_BLEND_OFFSETS)
+
+
 MODELS = {
     "tfidf_logreg": build_tfidf_logreg,
     "style_logreg": build_style_logreg,
@@ -166,6 +176,7 @@ MODELS = {
     "pool_qwen_lora_light_blend": build_pool_qwen_lora_light_blend,
     "pool_glm_blend": build_pool_glm_blend,
     "pool_glm_balanced_blend": build_pool_glm_balanced_blend,
+    "pool_glm_offset_blend": build_pool_glm_offset_blend,
 }
 
 # Kaggle inputs each model needs besides the competition data (see
@@ -196,6 +207,7 @@ INPUTS = {
     ),
 }
 INPUTS["pool_glm_balanced_blend"] = INPUTS["pool_glm_blend"]
+INPUTS["pool_glm_offset_blend"] = INPUTS["pool_glm_blend"]
 
 # Models too heavy for a quick test: they fine-tune or run a pretrained
 # network, or train on the open pool. Run them on Kaggle.
@@ -215,4 +227,5 @@ NEURAL = {
     "pool_qwen_lora_light_blend",
     "pool_glm_blend",
     "pool_glm_balanced_blend",
+    "pool_glm_offset_blend",
 }

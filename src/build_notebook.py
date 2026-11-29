@@ -25,6 +25,7 @@ SOURCES = [
     "src/models/linear.py",
     "src/models/blend.py",
     "src/models/balance.py",
+    "src/models/offsets.py",
     "src/models/transformer.py",
     "src/pool.py",
     "src/models/pool_model.py",
@@ -102,6 +103,11 @@ NOTEBOOKS = {
     "submission_pool_glm_balanced_blend.ipynb": (
         "the GLM blend, balanced over the 18 models",
         {"model": "pool_glm_balanced_blend", "assign": False},
+    ),
+    # Same inputs as submission_pool_glm_blend.ipynb.
+    "submission_pool_glm_offset_blend.ipynb": (
+        "the GLM blend with fixed per-model offsets learned on train.csv",
+        {"model": "pool_glm_offset_blend", "assign": False},
     ),
     # A probe, not a contender: the LoRA-tuned Qwen alone (0.547 on train.csv), to see whether
     # it holds up on the test prompts. Needs a GPU session, Qwen 3 4B and the output of

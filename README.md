@@ -123,7 +123,10 @@ and 3 epochs, about 2.5 hours. `train_deberta_pool_big.ipynb` uses up to 12,000 
 the rest; about 3.2 hours. `train_qwen_lora_pool.ipynb` fine-tunes the first 18 layers of Qwen 3 4B
 with LoRA (rank 16 on every linear layer, written in `src/models/transformer.py`) on about 71,500
 pool passages in 3.7 hours; it needs Qwen 3 4B and the open pool attached and saves only the LoRA
-weights, which a submission loads on top of the attached Qwen 3 4B. A submission notebook loads
+weights, which a submission loads on top of the attached Qwen 3 4B. `train_deberta_pool_large.ipynb`
+fine-tunes DeBERTa-v3-large, about 3 times the base model's size, on up to 8,000 pool passages per
+model for 2 epochs with the per-model loss weight; it needs internet on, since it downloads the
+weights, and recomputes activations in the backward pass so the model fits on one T4. A submission notebook loads
 each trained model by the name of its output folder, loads it only while it predicts, and stops if
 one it needs is missing.
 

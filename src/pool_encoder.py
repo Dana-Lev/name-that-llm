@@ -17,6 +17,7 @@ train.csv's prompts). Outputs:
 
 `name` is deberta_pool by default. build=build_pool_qwen_lora trains a LoRA
 on Qwen 3 4B instead (attach Qwen 3 instead of deberta-v3-base).
+pretrained=download_pretrained() trains DeBERTa-v3-large instead (internet on).
 """
 
 import time
@@ -45,7 +46,21 @@ def build_pool_encoder(**kwargs):
         time_limit_hours=9,  # Kaggle stops a run at 12 hours
     )
     settings.update(kwargs)
-    return FineTunedEncoder("microsoft/deberta-v3-base", **settings)
+    pretrained = settings.pop("pretrained", "microsoft/deberta-v3-base")
+    return FineTunedEncoder(pretrained, **settings)
+
+
+def download_pretrained(name="microsoft/deberta-v3-large"):
+    """Download `name` from Hugging Face and return its folder (needs internet).
+
+    For training notebooks only: Kaggle has no attached copy of every model,
+    and the trained encoder is saved whole, so a submission loads it from this
+    notebook's output and needs no internet.
+    """
+    from huggingface_hub import snapshot_download
+
+    patterns = ["*.json", "*.model", "*.txt", "pytorch_model.bin"]
+    return snapshot_download(name, allow_patterns=patterns)
 
 
 def build_pool_qwen_lora(**kwargs):

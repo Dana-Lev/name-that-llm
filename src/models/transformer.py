@@ -213,6 +213,8 @@ class FineTunedEncoder:
             # .float(): the published DeBERTa-v3 weights are stored in 16-bit
             # precision, and training all of them in 16 bits turns the loss into NaN.
             self.encoder_ = AutoModel.from_pretrained(source).float().to(self.device_)
+            if self.gradient_checkpointing:
+                self.encoder_.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
             return
         dtype = torch.float16 if self.device_ == "cuda" else torch.float32
         try:  # the argument was renamed from torch_dtype to dtype in newer transformers

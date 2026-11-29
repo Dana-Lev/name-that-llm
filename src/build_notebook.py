@@ -148,6 +148,20 @@ EXPERIMENTS = {
         'from src.pool_encoder import main\n\n'
         'main(name="deberta_pool_big", per_label=12000, epochs=3, balanced=True)',
     ),
+    # Needs a GPU session (one T4 is used), the open pool attached and internet ON: it downloads
+    # DeBERTa-v3-large from Hugging Face. Up to 8,000 passages per model (about 136,000) for 2
+    # epochs; the large model costs about 3 times the base, so expect 5-7 hours. The log prints
+    # the time left; the run stops at 9 hours and still saves.
+    "train_deberta_pool_large.ipynb": (
+        "DeBERTa-v3-large trained on the public open pool",
+        "then download DeBERTa-v3-large and fine-tune it on up to 8,000 open-pool passages per "
+        "model (about 136,000) for 2 epochs, with the loss weighted so every model counts the "
+        "same, save it, and score it on `train.csv`. This trains a model for later submissions: "
+        "do not submit it.",
+        'from src.pool_encoder import download_pretrained, main\n\n'
+        'main(name="deberta_pool_large", per_label=8000, epochs=2, balanced=True, lr=1e-5,\n'
+        '     gradient_checkpointing=True, pretrained=download_pretrained("microsoft/deberta-v3-large"))',
+    ),
     # Needs a GPU session, Qwen 3 4B (Models: qwen-lm/qwen-3, transformers 4b) and the open
     # pool dataset attached; not deberta-v3-base. One epoch over about 71,500 passages; the
     # log prints the time left every 100 steps, and the run stops at 8 hours and still saves.

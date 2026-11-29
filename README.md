@@ -73,7 +73,7 @@ fold, saves out-of-fold probabilities to `oof/`, and appends rows to `experiment
 | Likelihood under GLM-5.3-Flash and GLM-5.3 only (glm-5.3 recall 0.62, glm-5.3-flash 0.59) | 0.227 | | |
 | The 0.581 blend, plus GLM likelihood on the 30% of passages it finds most GLM-like | 0.626 | | 0.606 |
 | As above, plus family specialists re-splitting GPT, Gemini and Claude (weights chosen on the other 4 folds) | 0.627 | | |
-| The GLM blend, its predictions balanced over the 18 models without labels, fold by fold | 0.647 | | |
+| The GLM blend, its predictions balanced over the 18 models without labels, fold by fold | 0.647 | 0.608 | |
 
 Balanced accuracy, mean of 5 prompt-grouped folds; the standard deviation across folds is 0.01–0.03.
 Random guessing scores 0.056.

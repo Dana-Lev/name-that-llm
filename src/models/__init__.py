@@ -148,6 +148,39 @@ def build_pool_glm_balanced_blend():
     return Balanced(build_pool_glm_blend)
 
 
+def load_deberta_pool_large():
+    """DeBERTa-v3-large trained on 136,000 pool passages with a per-model loss
+    weight (train_deberta_pool_large.ipynb): 0.558 on train.csv, against 0.541
+    and 0.542 for the two base-size pool DeBERTas."""
+    return SavedEncoder("deberta_pool_large")
+
+
+def build_pool_large_blend(large_weight=1.0, big_weight=0.5):
+    """The 0.581 blend with the large DeBERTa in place of the longer base one,
+    which errs much like it. Chosen on train.csv with the GLM step on top
+    (src/large_blend_experiment.py): large 1, big 0.5 lifts the GLM blend
+    from 0.626 to 0.649, better in all 5 folds, and the same weights win when
+    picked on 4 folds and scored on the 5th.
+    """
+    return LogProbBlend(
+        [
+            (build_pool_tfidf_logreg, 1.0),
+            (build_style_logreg, 0.5),
+            (load_deberta_pool_large, large_weight),
+            (load_deberta_pool_big, big_weight),
+            (build_llm_logreg, 0.5),
+        ]
+    )
+
+
+def build_pool_glm_large_blend():
+    """build_pool_large_blend, then the GLM likelihood step of pool_glm_blend:
+    0.649 on train.csv. Needs the pool_glm_blend inputs with the output of
+    ntl-train-deberta-pool-large in place of ntl-train-deberta-pool-long.
+    """
+    return GatedGLMBlend(build_pool_large_blend)
+
+
 def build_pool_glm_offset_blend():
     """The GLM blend with fixed per-model offsets learned on train.csv
     (src/models/offsets.py): 0.641 on held-out folds against 0.626. Unlike
@@ -177,6 +210,8 @@ MODELS = {
     "pool_glm_blend": build_pool_glm_blend,
     "pool_glm_balanced_blend": build_pool_glm_balanced_blend,
     "pool_glm_offset_blend": build_pool_glm_offset_blend,
+    "deberta_pool_large": load_deberta_pool_large,
+    "pool_glm_large_blend": build_pool_glm_large_blend,
 }
 
 # Kaggle inputs each model needs besides the competition data (see
@@ -208,6 +243,11 @@ INPUTS = {
 }
 INPUTS["pool_glm_balanced_blend"] = INPUTS["pool_glm_blend"]
 INPUTS["pool_glm_offset_blend"] = INPUTS["pool_glm_blend"]
+INPUTS["deberta_pool_large"] = ("encoder:deberta_pool_large",)
+INPUTS["pool_glm_large_blend"] = (
+    "pool", "llm", "encoder:deberta_pool_large", "encoder:deberta_pool_big", "segrun",
+    "glm_segments:glm53_flash", "glm_segments:glm53", "glm_train:glm53_flash", "glm_train:glm53",
+)
 
 # Models too heavy for a quick test: they fine-tune or run a pretrained
 # network, or train on the open pool. Run them on Kaggle.
@@ -228,4 +268,6 @@ NEURAL = {
     "pool_glm_blend",
     "pool_glm_balanced_blend",
     "pool_glm_offset_blend",
+    "deberta_pool_large",
+    "pool_glm_large_blend",
 }

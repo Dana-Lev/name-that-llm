@@ -109,6 +109,12 @@ NOTEBOOKS = {
         "the GLM blend with fixed per-model offsets learned on train.csv",
         {"model": "pool_glm_offset_blend", "assign": False},
     ),
+    # The pool_glm_blend inputs, with the output of ntl-train-deberta-pool-large in place of
+    # ntl-train-deberta-pool-long.
+    "submission_pool_glm_large_blend.ipynb": (
+        "the GLM blend with DeBERTa-v3-large in place of the longer base DeBERTa",
+        {"model": "pool_glm_large_blend", "assign": False},
+    ),
     # A probe, not a contender: the LoRA-tuned Qwen alone (0.547 on train.csv), to see whether
     # it holds up on the test prompts. Needs a GPU session, Qwen 3 4B and the output of
     # ntl-train-qwen-lora-pool attached; about 10 minutes.

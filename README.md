@@ -75,6 +75,8 @@ fold, saves out-of-fold probabilities to `oof/`, and appends rows to `experiment
 | As above, plus family specialists re-splitting GPT, Gemini and Claude (weights chosen on the other 4 folds) | 0.627 | | |
 | The GLM blend, its predictions balanced over the 18 models without labels, fold by fold | 0.647 | | 0.608 |
 | The GLM blend with fixed per-model offsets learned on the other folds (no assumption about the test set's make-up) | 0.641 | | |
+| DeBERTa-v3-large trained on the open pool only (scored on all of train.csv) | 0.558 | | |
+| The GLM blend with DeBERTa-v3-large in place of the longer base DeBERTa (weights picked on the other folds) | 0.649 | | |
 
 Balanced accuracy, mean of 5 prompt-grouped folds; the standard deviation across folds is 0.01–0.03.
 Random guessing scores 0.056.
@@ -109,6 +111,7 @@ python -m src.build_notebook                        # rewrites the notebooks in 
 | `submission_pool_glm_blend.ipynb` | The 0.581 blend, then GLM likelihood on the 30% of test passages it finds most GLM-like. Needs GPU T4 x2 and, besides the 0.581 blend's inputs, the outputs of `ntl-train-glm-likelihood` and `estopadilla/ntl-glm-likelihood-train` and the three GLM segment datasets |
 | `submission_pool_glm_balanced_blend.ipynb` | The GLM blend with its test predictions balanced so every model gets the same average probability (`src/models/balance.py`); assumes the test set, like `train.csv`, has about as many passages of each model. Same inputs as the row above |
 | `submission_pool_glm_offset_blend.ipynb` | The GLM blend with fixed per-model offsets learned once on `train.csv` (`src/models/offsets.py`, fitted by `src/offset_experiment.py`), so it doesn't depend on how many passages of each model the test set has. Same inputs as the GLM blend |
+| `submission_pool_glm_large_blend.ipynb` | The GLM blend with the large pool DeBERTa at weight 1 in place of the longer base one, and the big base one at 0.5 (`src/large_blend_experiment.py`). Same inputs as the GLM blend, with the output of `ntl-train-deberta-pool-large` in place of `ntl-train-deberta-pool-long` |
 | `submission_qwen_lora.ipynb` | The LoRA-tuned Qwen alone, to check it on the test prompts. Needs a GPU session, Qwen 3 4B and the output of `ntl-train-qwen-lora-pool` attached |
 | `submission_full_blend.ipynb` | All four models. Needs a GPU session, `deberta-v3-base` and Qwen 3 4B attached |
 | `submission_deberta_blend.ipynb` | Blend with fine-tuned DeBERTa. Needs a GPU session and `deberta-v3-base` attached as an input |

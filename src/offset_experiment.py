@@ -29,8 +29,9 @@ def log_softmax(logits):
     return logits - np.log(np.exp(logits).sum(axis=1, keepdims=True))
 
 
-def glm_blend_oof(oof_dir="oof", weight=1.5, fraction=0.3):
-    base = log_softmax(sum(w * np.log(np.load(f"{oof_dir}/{name}.npy") + EPS) for name, w in BLEND.items()))
+def glm_blend_oof(oof_dir="oof", weight=1.5, fraction=0.3, blend=None):
+    members = (blend or BLEND).items()
+    base = log_softmax(sum(w * np.log(np.load(f"{oof_dir}/{name}.npy") + EPS) for name, w in members if w))
     mass = np.exp(base[:, GLM_LABELS]).sum(axis=1)
     chosen = np.argsort(-mass, kind="stable")[: int(round(fraction * len(base)))]
     base[chosen] += weight * np.log(np.load(f"{oof_dir}/glm.npy")[chosen] + EPS)

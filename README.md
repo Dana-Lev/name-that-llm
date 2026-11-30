@@ -74,7 +74,7 @@ fold, saves out-of-fold probabilities to `oof/`, and appends rows to `experiment
 | The 0.581 blend, plus GLM likelihood on the 30% of passages it finds most GLM-like | 0.626 | | 0.606 |
 | As above, plus family specialists re-splitting GPT, Gemini and Claude (weights chosen on the other 4 folds) | 0.627 | | |
 | The GLM blend, its predictions balanced over the 18 models without labels, fold by fold | 0.647 | | 0.608 |
-| The GLM blend with fixed per-model offsets learned on the other folds (no assumption about the test set's make-up) | 0.641 | | |
+| The GLM blend with fixed per-model offsets learned on the other folds (no assumption about the test set's make-up) | 0.641 | | 0.609 |
 | DeBERTa-v3-large trained on the open pool only (scored on all of train.csv) | 0.558 | | |
 | The GLM blend with DeBERTa-v3-large in place of the longer base DeBERTa (weights picked on the other folds) | 0.649 | | |
 
@@ -165,8 +165,11 @@ same locally.
   `src/segrun/` holds three of his scripts unchanged; we use the compiled program from that
   notebook's output. Publicly shared competition code is open-source licensed under section 6b of the
   competition rules. Built on [llama.cpp](https://github.com/ggml-org/llama.cpp) (MIT).
-- GLM segment files: [jamesliebel/glm53-flash-iq3xxs-segs-mirror](https://www.kaggle.com/datasets/jamesliebel/glm53-flash-iq3xxs-segs-mirror)
-  and the two GLM-5.3 mirrors, copies of jinghengwu's quantized segments of Z.ai's open weights (MIT).
+- GLM segment files: jinghengwu's quantized segments of Z.ai's open weights (MIT):
+  [jinghengwu/ntl-flash-iq3xxs-segs](https://www.kaggle.com/datasets/jinghengwu/ntl-flash-iq3xxs-segs),
+  [jinghengwu/ntl-glm53-iq3xxs-segs-a](https://www.kaggle.com/datasets/jinghengwu/ntl-glm53-iq3xxs-segs-a) and
+  [jinghengwu/ntl-glm53-iq3xxs-segs-b](https://www.kaggle.com/datasets/jinghengwu/ntl-glm53-iq3xxs-segs-b).
+  Our runs up to 2026-11-29 used jamesliebel's byte-identical mirrors of them, whose files were withdrawn on 2026-11-29.
 
 ## Validation
 

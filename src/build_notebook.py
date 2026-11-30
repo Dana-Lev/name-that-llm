@@ -187,7 +187,7 @@ EXPERIMENTS = {
     ),
     # Needs GPU T4 x2 and, attached: the output of the public notebook
     # estopadilla/ntl-glm-likelihood-train (the compiled ntl-segrun) and the segment datasets
-    # jamesliebel/glm53-flash-iq3xxs-segs-mirror, glm53-iq3xxs-segs-a-mirror and -b-mirror.
+    # jinghengwu/ntl-flash-iq3xxs-segs, ntl-glm53-iq3xxs-segs-a and ntl-glm53-iq3xxs-segs-b.
     # About an hour. Its output (the train features) is an input of a later submission.
     "train_glm_likelihood.ipynb": (
         "likelihood under GLM-5.3-Flash and GLM-5.3",

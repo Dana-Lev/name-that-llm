@@ -17,8 +17,9 @@ a tool: what we add is the features' use (src/glm_experiment.py, the
 classifier and the blend).
 
 Needs, attached on Kaggle: GPU T4 x2, the output of that notebook (ntl-bin/),
-and the segment datasets jamesliebel/glm53-flash-iq3xxs-segs-mirror (6 files)
-and jamesliebel/glm53-iq3xxs-segs-a-mirror + -b-mirror (19 files together).
+and jinghengwu's segment datasets ntl-flash-iq3xxs-segs (6 files) and
+ntl-glm53-iq3xxs-segs-a + -b (19 files together). (jamesliebel's mirrors of
+them, used until 2026-11-29, have had their files withdrawn.)
 """
 
 import os
@@ -58,7 +59,7 @@ def find_segrun(root="/kaggle/input"):
 
 
 def find_segments(model, root="/kaggle/input"):
-    """The segment files of one model, one per index (a file may come from two mirrors)."""
+    """The segment files of one model, one per index (a file may be attached twice, from a copy)."""
     found = {}
     for path in sorted(Path(root).rglob(SEGMENTS[model])):
         found.setdefault(path.name, path)

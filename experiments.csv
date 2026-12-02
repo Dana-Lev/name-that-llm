@@ -24,4 +24,4 @@ date,owner,name,git_commit,cv_mean,cv_std,public_lb,notes
 2026-11-26,Dana,pool_glm_family_blend,1c9b467,0.6265,,,GLM blend + GPT/Gemini/Claude pool specialists re-splitting each family; weights chosen on 4 folds and scored on the 5th (nested): +0.0004 over 0.6261; best weights in hindsight 0.6346
 2026-11-26,Dana,pool_glm_balanced_blend,ef0c118,0.6468,0.0216,0.608,GLM blend with label-free per-model offsets balancing the mean predicted probability over each held-out fold (src/models/balance.py); assumes a balanced test set
 2026-11-29,Dana,pool_glm_offset_blend,e95c700,0.6412,0.0153,0.609,GLM blend + fixed per-model offsets fitted on the other folds' OOF predictions (src/models/offsets.py); no assumption about the test set's make-up
-2026-11-30,Dana,pool_glm_large_blend,b23259f,0.6494,0.0237,,"GLM blend with DeBERTa-v3-large=1 in place of deberta_pool_long, deberta_pool_big=0.5; score with the weights picked on the other folds"
+2026-11-30,Dana,pool_glm_large_blend,b23259f,0.6494,0.0237,0.609,"GLM blend with DeBERTa-v3-large=1 in place of deberta_pool_long, deberta_pool_big=0.5; score with the weights picked on the other folds"

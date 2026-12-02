@@ -76,7 +76,7 @@ fold, saves out-of-fold probabilities to `oof/`, and appends rows to `experiment
 | The GLM blend, its predictions balanced over the 18 models without labels, fold by fold | 0.647 | | 0.608 |
 | The GLM blend with fixed per-model offsets learned on the other folds (no assumption about the test set's make-up) | 0.641 | | 0.609 |
 | DeBERTa-v3-large trained on the open pool only (scored on all of train.csv) | 0.558 | | |
-| The GLM blend with DeBERTa-v3-large in place of the longer base DeBERTa (weights picked on the other folds) | 0.649 | | |
+| The GLM blend with DeBERTa-v3-large in place of the longer base DeBERTa (weights picked on the other folds) | 0.649 | | 0.609 |
 
 Balanced accuracy, mean of 5 prompt-grouped folds; the standard deviation across folds is 0.01–0.03.
 Random guessing scores 0.056.

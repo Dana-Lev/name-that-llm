@@ -1,12 +1,14 @@
 """Experiment: fixed per-model offsets on the GLM blend (src/models/offsets.py).
 
-    python -m src.offset_experiment [--log-as pool_glm_offset_blend --owner Dana]
+    python -m src.offset_experiment [--blend large] [--log-as pool_glm_offset_blend --owner Dana]
 
 Rebuilds the GLM blend's out-of-fold log-probabilities from oof/ (the 0.581
 blend, then 1.5 x the GLM classifier on the 30% of passages it finds most
 GLM-like, as src/models/glm_model.py does on the test set), fits offsets on 4
 folds and scores them on the 5th, and prints the offsets fitted on all folds,
-which src/models/offsets.py hard-codes.
+which src/models/offsets.py hard-codes. --blend large does the same for the
+blend with DeBERTa-v3-large in place of the longer base DeBERTa
+(src/large_blend_experiment.py).
 """
 
 import argparse
@@ -22,6 +24,8 @@ from src.train import log_experiment, report
 EPS = 1e-12
 BLEND = {"pool_8000_tfidf": 1.0, "style_logreg": 0.5, "deberta_pool_long": 1.0, "deberta_pool_big": 1.0,
          "qwen4b_L9": 0.5}  # fmt: skip
+LARGE_BLEND = {**BLEND, "deberta_pool_long": 0.0, "deberta_pool_big": 0.5, "deberta_pool_large": 1.0}
+BLENDS = {"glm": BLEND, "large": LARGE_BLEND}
 
 
 def log_softmax(logits):
@@ -42,13 +46,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--data-dir", default="data")
     parser.add_argument("--owner", default="")
+    parser.add_argument("--blend", choices=sorted(BLENDS), default="glm", help="which GLM blend to fit offsets on")
     parser.add_argument("--log-as", default=None, help="append to experiments.csv under this name")
     args = parser.parse_args()
 
     df = load_train(args.data_dir)
     y = df["label"].to_numpy()
     folds = make_folds(df)
-    log_probs = glm_blend_oof()
+    log_probs = glm_blend_oof(blend=BLENDS[args.blend])
 
     before = fold_scores(y, log_probs.argmax(axis=1), folds)
     predicted = np.empty(len(y), dtype=int)
@@ -66,7 +71,8 @@ def main():
     for label, b in zip(LABELS, offsets):
         print(f"  {label:24s} {b:+.2f}")
     if args.log_as:
-        notes = ("GLM blend + fixed per-model offsets fitted on the other folds' OOF predictions "
+        base = "GLM blend" if args.blend == "glm" else "large-DeBERTa GLM blend (large 1, long 0, big 0.5)"
+        notes = (f"{base} + fixed per-model offsets fitted on the other folds' OOF predictions "
                  "(src/models/offsets.py); no assumption about the test set's make-up")  # fmt: skip
         log_experiment("experiments.csv", args.owner, args.log_as, after, notes)
 

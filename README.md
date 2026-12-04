@@ -78,6 +78,7 @@ fold, saves out-of-fold probabilities to `oof/`, and appends rows to `experiment
 | DeBERTa-v3-large trained on the open pool only (scored on all of train.csv) | 0.558 | | |
 | The GLM blend with DeBERTa-v3-large in place of the longer base DeBERTa (weights picked on the other folds) | 0.649 | | 0.609 |
 | As above, plus fixed per-model offsets (any strength from 0.25 to 1, picked on the other folds: 0.649; not submitted, the large DeBERTa's balanced loss already removed most of the lean) | 0.651 | | |
+| The large-DeBERTa GLM blend with both GLM models also run under a second prompt prefix (C and weight picked on the other folds) | 0.661 | | |
 
 Balanced accuracy, mean of 5 prompt-grouped folds; the standard deviation across folds is 0.01–0.03.
 Random guessing scores 0.056.
@@ -144,6 +145,16 @@ alone) do not fit on Kaggle's GPUs, so they run one layer segment at a time with
 `ntl-segrun`, a patched llama.cpp (see Credits). It needs GPU T4 x2 and, attached, the output of
 his notebook and the three segment datasets; about an hour.
 
+`submission_pool_glm_prefix_large_blend.ipynb` runs the GLM models twice on the passages the blend
+flags: once as above, with the passage as the answer to an empty user turn, and once as the answer to
+a user turn asking for a paragraph of about its word count (prvsiyan's prefix, scored on all of
+`train.csv` in José Padilla's public notebook ntl-glm-prefix-ab). On `train.csv` the second prefix
+alone scores 0.654 and both together 0.661, better in 4 of 5 folds than the first prefix alone
+(0.649). The train features of the second prefix exist only in two versions of that notebook's
+output, so `src/glm_prefix_experiment.py` fits the classifiers here and stores them in
+`src/models/glm_prefix_member.json`; the submission reads them and needs no train features. It runs
+the second prefix first, and if time runs short it uses a classifier for the runs that finished.
+
 `train_family_specialists.ipynb` trains, for each maker (GPT, Gemini, Claude), a DeBERTa and TF-IDF and
 style models on open-pool passages of that maker's models only (`src/family_experiment.py`). Most of
 the GLM blend's errors are within a family: on `train.csv` it splits a GPT passage among the five GPT
@@ -163,9 +174,13 @@ same locally.
 - Open pool: [crtproduction/name-that-llm-open-pool](https://www.kaggle.com/datasets/crtproduction/name-that-llm-open-pool) (CC BY-SA 4.0) and its 66 source datasets.
 - GLM likelihood: `ntl-segrun` and its driver scripts, by José Padilla, from the public competition
   notebook [estopadilla/ntl-glm-likelihood-train](https://www.kaggle.com/code/estopadilla/ntl-glm-likelihood-train).
-  `src/segrun/` holds three of his scripts unchanged; we use the compiled program from that
+  `src/segrun/` holds three of his scripts unchanged (and a fourth, below); we use the compiled program from that
   notebook's output. Publicly shared competition code is open-source licensed under section 6b of the
   competition rules. Built on [llama.cpp](https://github.com/ggml-org/llama.cpp) (MIT).
+- GLM prompt prefix: prvsiyan's user-turn prefix, and José Padilla's public notebook
+  [estopadilla/ntl-glm-prefix-ab](https://www.kaggle.com/code/estopadilla/ntl-glm-prefix-ab), whose
+  newer driver script is `src/segrun/run_pipeline_prefix.py` (unchanged) and whose published
+  `train.csv` features our stored GLM classifiers are fitted on.
 - GLM segment files: jinghengwu's quantized segments of Z.ai's open weights (MIT):
   [jinghengwu/ntl-flash-iq3xxs-segs](https://www.kaggle.com/datasets/jinghengwu/ntl-flash-iq3xxs-segs),
   [jinghengwu/ntl-glm53-iq3xxs-segs-a](https://www.kaggle.com/datasets/jinghengwu/ntl-glm53-iq3xxs-segs-a) and

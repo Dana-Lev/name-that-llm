@@ -2,7 +2,7 @@
 
 from src.models.balance import Balanced
 from src.models.blend import LogProbBlend
-from src.models.glm_model import GatedGLMBlend
+from src.models.glm_model import GatedGLMBlend, TwoPrefixGLMBlend
 from src.models.linear import build_llm_logreg, build_style_logreg, build_tfidf_logreg
 from src.models.offsets import GLM_BLEND_OFFSETS, Offset
 from src.models.pool_model import build_pool_tfidf_logreg
@@ -181,6 +181,15 @@ def build_pool_glm_large_blend():
     return GatedGLMBlend(build_pool_large_blend)
 
 
+def build_pool_glm_prefix_large_blend():
+    """build_pool_large_blend, then the GLM step with both GLM models run
+    under two prefixes (TwoPrefixGLMBlend): 0.661 on held-out folds against
+    0.649. Needs the pool_glm_large_blend inputs plus the output of
+    estopadilla/ntl-glm-prefix-ab, and not the glm_*_train.csv files.
+    """
+    return TwoPrefixGLMBlend(build_pool_large_blend)
+
+
 def build_pool_glm_offset_blend():
     """The GLM blend with fixed per-model offsets learned on train.csv
     (src/models/offsets.py): 0.641 on held-out folds against 0.626. Unlike
@@ -212,6 +221,7 @@ MODELS = {
     "pool_glm_offset_blend": build_pool_glm_offset_blend,
     "deberta_pool_large": load_deberta_pool_large,
     "pool_glm_large_blend": build_pool_glm_large_blend,
+    "pool_glm_prefix_large_blend": build_pool_glm_prefix_large_blend,
 }
 
 # Kaggle inputs each model needs besides the competition data (see
@@ -248,6 +258,10 @@ INPUTS["pool_glm_large_blend"] = (
     "pool", "llm", "encoder:deberta_pool_large", "encoder:deberta_pool_big", "segrun",
     "glm_segments:glm53_flash", "glm_segments:glm53", "glm_train:glm53_flash", "glm_train:glm53",
 )
+INPUTS["pool_glm_prefix_large_blend"] = (
+    "pool", "llm", "encoder:deberta_pool_large", "encoder:deberta_pool_big", "segrun", "segrun:user",
+    "glm_segments:glm53_flash", "glm_segments:glm53",
+)
 
 # Models too heavy for a quick test: they fine-tune or run a pretrained
 # network, or train on the open pool. Run them on Kaggle.
@@ -270,4 +284,5 @@ NEURAL = {
     "pool_glm_offset_blend",
     "deberta_pool_large",
     "pool_glm_large_blend",
+    "pool_glm_prefix_large_blend",
 }

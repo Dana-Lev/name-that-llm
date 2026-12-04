@@ -41,7 +41,7 @@ def find_inputs(model):
 
     finders = {
         "pool": find_pool, "llm": find_llm, "deberta": find_pretrained, "encoder": find_saved_encoder,
-        "segrun": find_segrun,
+        "segrun": lambda name="chat": find_segrun(variant=name),  # "segrun:user": ntl-glm-prefix-ab's
         "glm_segments": lambda name: f"{len(find_segments(name))} segment files",
         "glm_train": lambda name: find_glm_train(name),
     }  # fmt: skip

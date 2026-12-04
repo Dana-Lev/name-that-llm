@@ -30,6 +30,7 @@ SOURCES = [
     "src/pool.py",
     "src/models/pool_model.py",
     "src/models/glm_model.py",
+    "src/models/glm_prefix_member.json",
     "src/models/__init__.py",
     "src/prompts.py",
     "src/predict.py",
@@ -41,6 +42,7 @@ SOURCES = [
     "src/segrun/segio.py",
     "src/segrun/features.py",
     "src/segrun/run_pipeline.py",
+    "src/segrun/run_pipeline_prefix.py",
     "src/features/glm.py",
     "src/glm_experiment.py",
 ]
@@ -114,6 +116,13 @@ NOTEBOOKS = {
     "submission_pool_glm_large_blend.ipynb": (
         "the GLM blend with DeBERTa-v3-large in place of the longer base DeBERTa",
         {"model": "pool_glm_large_blend", "assign": False},
+    ),
+    # The large-DeBERTa GLM blend with both GLM models run under two prefixes. Needs GPU T4 x2
+    # and the pool_glm_large_blend inputs plus the output of estopadilla/ntl-glm-prefix-ab;
+    # the output of ntl-train-glm-likelihood is no longer needed.
+    "submission_pool_glm_prefix_large_blend.ipynb": (
+        "the large-DeBERTa GLM blend with the GLM models run under two prompt prefixes",
+        {"model": "pool_glm_prefix_large_blend", "assign": False},
     ),
     # A probe, not a contender: the LoRA-tuned Qwen alone (0.547 on train.csv), to see whether
     # it holds up on the test prompts. Needs a GPU session, Qwen 3 4B and the output of

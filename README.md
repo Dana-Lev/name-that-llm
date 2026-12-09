@@ -79,6 +79,8 @@ fold, saves out-of-fold probabilities to `oof/`, and appends rows to `experiment
 | The GLM blend with DeBERTa-v3-large in place of the longer base DeBERTa (weights picked on the other folds) | 0.649 | | 0.609 |
 | As above, plus fixed per-model offsets (any strength from 0.25 to 1, picked on the other folds: 0.649; not submitted, the large DeBERTa's balanced loss already removed most of the lean) | 0.651 | | |
 | The large-DeBERTa GLM blend with both GLM models also run under a second prompt prefix (C and weight picked on the other folds) | 0.661 | | 0.624 |
+| Qwen 3 8B, first 18 layers, LoRA-tuned on the open pool only (scored on all of train.csv) | 0.567 | | |
+| The two-prefix GLM blend plus the LoRA Qwen 8B (its weight, the DeBERTas' and the GLM weight picked on the other folds; at weight 1 with the rest unchanged: 0.674, better in 4 of 5 folds) | 0.669 | | |
 
 Balanced accuracy, mean of 5 prompt-grouped folds; the standard deviation across folds is 0.01–0.03.
 Random guessing scores 0.056.

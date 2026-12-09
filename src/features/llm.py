@@ -25,6 +25,10 @@ STAT_NAMES = [
 
 _loaded = {}  # source -> (tokenizer, model, device), so the model loads once
 
+# Hidden size of each Qwen 3 we attach, so find_llm can tell them apart when
+# both are inputs. The features below always come from the 4B.
+QWEN_WIDTHS = {"4b": 2560, "8b": 4096}
+
 
 def find_llm(root="/kaggle/input", hidden_size=None):
     """Folder of the attached causal language model.
@@ -93,7 +97,7 @@ def extract(texts, source=None, batch_size=8, max_length=512, verbose=True, stat
     import torch
 
     texts = list(texts)
-    source = find_llm() if source is None else source
+    source = find_llm(hidden_size=QWEN_WIDTHS["4b"]) if source is None else source
     tokenizer, model, device = _load(source)
     layers = pick_layers(model.config.num_hidden_layers)
     features = {f"L{k}": np.zeros((len(texts), model.config.hidden_size), dtype=np.float32) for k in layers}

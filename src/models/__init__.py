@@ -190,6 +190,38 @@ def build_pool_glm_prefix_large_blend():
     return TwoPrefixGLMBlend(build_pool_large_blend)
 
 
+def load_qwen8b_lora_pool():
+    """Qwen 3 8B, first 18 of 36 layers, LoRA-tuned on 72,000 pool passages
+    (train_qwen8b_lora_pool.ipynb): 0.567 on train.csv against 0.547 for the
+    4B. Loads on top of the attached Qwen 3 8B."""
+    return SavedEncoder("qwen8b_lora_pool")
+
+
+def build_pool_qwen8b_large_blend(qwen8b_weight=1.0):
+    """build_pool_large_blend plus the LoRA-tuned Qwen 3 8B."""
+    return LogProbBlend(
+        [
+            (build_pool_tfidf_logreg, 1.0),
+            (build_style_logreg, 0.5),
+            (load_deberta_pool_large, 1.0),
+            (load_deberta_pool_big, 0.5),
+            (build_llm_logreg, 0.5),
+            (load_qwen8b_lora_pool, qwen8b_weight),
+        ]
+    )
+
+
+def build_pool_glm_prefix_qwen8b_blend():
+    """pool_glm_prefix_large_blend with the LoRA-tuned Qwen 3 8B added at
+    weight 1 and the GLM step unchanged: 0.674 on train.csv against 0.662,
+    better in 4 of 5 folds; 0.669 with every weight picked on the other
+    folds. The 4B LoRA gained as much on train.csv and lost on the board,
+    so the weight is kept low. Needs the pool_glm_prefix_large_blend inputs
+    plus Qwen 3 8B and the output of ntl-train-qwen8b-lora-pool.
+    """
+    return TwoPrefixGLMBlend(build_pool_qwen8b_large_blend)
+
+
 def build_pool_glm_offset_blend():
     """The GLM blend with fixed per-model offsets learned on train.csv
     (src/models/offsets.py): 0.641 on held-out folds against 0.626. Unlike
@@ -222,6 +254,8 @@ MODELS = {
     "deberta_pool_large": load_deberta_pool_large,
     "pool_glm_large_blend": build_pool_glm_large_blend,
     "pool_glm_prefix_large_blend": build_pool_glm_prefix_large_blend,
+    "qwen8b_lora_pool": load_qwen8b_lora_pool,
+    "pool_glm_prefix_qwen8b_blend": build_pool_glm_prefix_qwen8b_blend,
 }
 
 # Kaggle inputs each model needs besides the competition data (see
@@ -262,6 +296,10 @@ INPUTS["pool_glm_prefix_large_blend"] = (
     "pool", "llm", "encoder:deberta_pool_large", "encoder:deberta_pool_big", "segrun", "segrun:user",
     "glm_segments:glm53_flash", "glm_segments:glm53",
 )
+INPUTS["qwen8b_lora_pool"] = ("llm:8b", "encoder:qwen8b_lora_pool")
+INPUTS["pool_glm_prefix_qwen8b_blend"] = (
+    *INPUTS["pool_glm_prefix_large_blend"], "llm:8b", "encoder:qwen8b_lora_pool",
+)
 
 # Models too heavy for a quick test: they fine-tune or run a pretrained
 # network, or train on the open pool. Run them on Kaggle.
@@ -285,4 +323,6 @@ NEURAL = {
     "deberta_pool_large",
     "pool_glm_large_blend",
     "pool_glm_prefix_large_blend",
+    "qwen8b_lora_pool",
+    "pool_glm_prefix_qwen8b_blend",
 }

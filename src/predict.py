@@ -34,13 +34,14 @@ def find_inputs(model):
     an hour into the run (or invisibly, in the rerun on the hidden test).
     """
     from src.features.glm import find_segments, find_segrun
-    from src.features.llm import find_llm
+    from src.features.llm import QWEN_WIDTHS, find_llm
     from src.models.glm_model import find_glm_train
     from src.models.transformer import find_pretrained, find_saved_encoder
     from src.pool import find_pool
 
     finders = {
-        "pool": find_pool, "llm": find_llm, "deberta": find_pretrained, "encoder": find_saved_encoder,
+        "pool": find_pool, "deberta": find_pretrained, "encoder": find_saved_encoder,
+        "llm": lambda name="4b": find_llm(hidden_size=QWEN_WIDTHS[name]),  # "llm:8b": Qwen 3 8B
         "segrun": lambda name="chat": find_segrun(variant=name),  # "segrun:user": ntl-glm-prefix-ab's
         "glm_segments": lambda name: f"{len(find_segments(name))} segment files",
         "glm_train": lambda name: find_glm_train(name),

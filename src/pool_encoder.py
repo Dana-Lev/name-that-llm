@@ -102,11 +102,11 @@ def build_pool_qwen8b_lora(**kwargs):
     (the 4B took 3.7); the 18 layers weigh about 8 GB in 16 bits.
     time_limit_hours=10 stops it before Kaggle's 12 hours.
     """
-    from src.features.llm import find_llm
+    from src.features.llm import QWEN_WIDTHS, find_llm
 
     settings = dict(keep_layers=18, time_limit_hours=10)
     settings.update(kwargs)
-    settings["pretrained"] = settings.get("pretrained") or find_llm(hidden_size=4096)
+    settings["pretrained"] = settings.get("pretrained") or find_llm(hidden_size=QWEN_WIDTHS["8b"])
     return build_pool_qwen_lora(**settings)
 
 

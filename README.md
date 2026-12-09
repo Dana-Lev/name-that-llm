@@ -159,6 +159,12 @@ output, so `src/glm_prefix_experiment.py` fits the classifiers here and stores t
 `src/models/glm_prefix_member.json`; the submission reads them and needs no train features. It runs
 the second prefix first, and if time runs short it uses a classifier for the runs that finished.
 
+`submission_pool_glm_prefix_qwen8b_blend.ipynb` is the same blend with the LoRA-tuned Qwen 3 8B added
+at weight 1 and the GLM step unchanged: 0.674 on `train.csv` against 0.662, better in 4 of 5 folds.
+The weight stays at 1, below the best local one, because the 4B LoRA's local gain turned into a
+loss on the public board. It needs the two-prefix blend's inputs plus Qwen 3 8B and the output of
+`train_qwen8b_lora_pool.ipynb`; the 4B, which the feature model uses, is told apart by its width.
+
 `train_family_specialists.ipynb` trains, for each maker (GPT, Gemini, Claude), a DeBERTa and TF-IDF and
 style models on open-pool passages of that maker's models only (`src/family_experiment.py`). Most of
 the GLM blend's errors are within a family: on `train.csv` it splits a GPT passage among the five GPT

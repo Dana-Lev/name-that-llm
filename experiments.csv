@@ -29,3 +29,4 @@ date,owner,name,git_commit,cv_mean,cv_std,public_lb,notes
 2026-12-04,Dana,pool_glm_prefix_large_blend,e04774b,0.6605,0.0189,0.624,large-DeBERTa blend + GLM step on the top 30% with GLM-5.3-Flash and GLM-5.3 scored under two prefixes: prvsiyan's user turn (features from estopadilla/ntl-glm-prefix-ab) and the empty user turn; C and weight picked on the other folds
 2026-12-09,Dana,qwen8b_lora_pool,8cbe23f,0.5668,0.0096,,LoRA Qwen 3 8B (first 18 of 36 layers) trained on 72000 pool passages in 312 min; scored on all of train.csv
 2026-12-09,Dana,pool_glm_prefix_qwen8b_check,8cbe23f,0.6691,,,two-prefix GLM blend + qwen8b_lora_pool; 8B weight (0-3) DeBERTa weights and GLM weight picked on the other folds; 8B at 1 with the rest unchanged: 0.6735 (better in 4 of 5 folds)
+2026-12-09,Dana,pool_glm_prefix_qwen8b_blend,235f8e3,0.6735,0.0213,,two-prefix GLM blend + qwen8b_lora_pool at weight 1; base and GLM step otherwise unchanged (GLM weight 2.0 on the top 30%)

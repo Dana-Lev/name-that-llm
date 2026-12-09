@@ -124,6 +124,12 @@ NOTEBOOKS = {
         "the large-DeBERTa GLM blend with the GLM models run under two prompt prefixes",
         {"model": "pool_glm_prefix_large_blend", "assign": False},
     ),
+    # The two-prefix blend plus the LoRA-tuned Qwen 3 8B at weight 1. Needs GPU T4 x2, the
+    # inputs of the two-prefix blend, Qwen 3 8B and the output of ntl-train-qwen8b-lora-pool.
+    "submission_pool_glm_prefix_qwen8b_blend.ipynb": (
+        "the two-prefix GLM blend plus a LoRA-tuned Qwen 3 8B",
+        {"model": "pool_glm_prefix_qwen8b_blend", "assign": False},
+    ),
     # A probe, not a contender: the LoRA-tuned Qwen alone (0.547 on train.csv), to see whether
     # it holds up on the test prompts. Needs a GPU session, Qwen 3 4B and the output of
     # ntl-train-qwen-lora-pool attached; about 10 minutes.

@@ -238,6 +238,13 @@ def test_find_llm_picks_a_causal_model_with_weights(tmp_path):
     with pytest.raises(FileNotFoundError):
         find_llm(tmp_path, hidden_size=2560)
 
+    # With the 8B attached first, the 4B is still found by its width.
+    small = tmp_path / "zz-qwen-4b"
+    small.mkdir()
+    (small / "config.json").write_text('{"architectures": ["Qwen3ForCausalLM"], "hidden_size": 2560}')
+    (small / "model.safetensors").write_bytes(b"")
+    assert find_llm(tmp_path, hidden_size=2560) == str(small)
+
 
 def test_llm_experiment_runs_on_fake_features(tmp_path, monkeypatch):
     """The experiment's bookkeeping, with random numbers in place of the language model."""

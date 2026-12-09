@@ -78,7 +78,7 @@ fold, saves out-of-fold probabilities to `oof/`, and appends rows to `experiment
 | DeBERTa-v3-large trained on the open pool only (scored on all of train.csv) | 0.558 | | |
 | The GLM blend with DeBERTa-v3-large in place of the longer base DeBERTa (weights picked on the other folds) | 0.649 | | 0.609 |
 | As above, plus fixed per-model offsets (any strength from 0.25 to 1, picked on the other folds: 0.649; not submitted, the large DeBERTa's balanced loss already removed most of the lean) | 0.651 | | |
-| The large-DeBERTa GLM blend with both GLM models also run under a second prompt prefix (C and weight picked on the other folds) | 0.661 | | |
+| The large-DeBERTa GLM blend with both GLM models also run under a second prompt prefix (C and weight picked on the other folds) | 0.661 | | 0.624 |
 
 Balanced accuracy, mean of 5 prompt-grouped folds; the standard deviation across folds is 0.01–0.03.
 Random guessing scores 0.056.

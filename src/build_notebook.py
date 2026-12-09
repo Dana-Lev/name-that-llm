@@ -194,6 +194,15 @@ EXPERIMENTS = {
         'from src.pool_encoder import build_pool_qwen_lora, main\n\n'
         'main(name="qwen_lora_pool", build=build_pool_qwen_lora)',
     ),
+    # Needs a GPU session, Qwen 3 8B and the open pool attached. About 7 hours.
+    "train_qwen8b_lora_pool.ipynb": (
+        "Qwen 3 8B fine-tuned with LoRA on the public open pool",
+        "then fine-tune the first 18 layers of Qwen 3 8B with LoRA on up to 4,000 open-pool "
+        "passages per model (about 71,500), save the LoRA weights, and score it on "
+        "`train.csv`. This trains a model for later submissions: do not submit it.",
+        'from src.pool_encoder import build_pool_qwen8b_lora, main\n\n'
+        'main(name="qwen8b_lora_pool", build=build_pool_qwen8b_lora)',
+    ),
     # Needs GPU T4 x2 and, attached: the output of the public notebook
     # estopadilla/ntl-glm-likelihood-train (the compiled ntl-segrun) and the segment datasets
     # jinghengwu/ntl-flash-iq3xxs-segs, ntl-glm53-iq3xxs-segs-a and ntl-glm53-iq3xxs-segs-b.

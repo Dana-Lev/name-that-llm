@@ -230,6 +230,14 @@ def test_find_llm_picks_a_causal_model_with_weights(tmp_path):
     (llm / "model-00001-of-00002.safetensors").write_bytes(b"")
     assert find_llm(tmp_path) == str(llm)
 
+    big = tmp_path / "qwen-3" / "transformers" / "8b" / "1"
+    big.mkdir(parents=True)
+    (big / "config.json").write_text('{"architectures": ["Qwen3ForCausalLM"], "hidden_size": 4096}')
+    (big / "model-00001-of-00005.safetensors").write_bytes(b"")
+    assert find_llm(tmp_path, hidden_size=4096) == str(big)
+    with pytest.raises(FileNotFoundError):
+        find_llm(tmp_path, hidden_size=2560)
+
 
 def test_llm_experiment_runs_on_fake_features(tmp_path, monkeypatch):
     """The experiment's bookkeeping, with random numbers in place of the language model."""

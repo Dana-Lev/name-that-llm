@@ -26,11 +26,13 @@ STAT_NAMES = [
 _loaded = {}  # source -> (tokenizer, model, device), so the model loads once
 
 
-def find_llm(root="/kaggle/input"):
+def find_llm(root="/kaggle/input", hidden_size=None):
     """Folder of the attached causal language model.
 
     $NTL_LLM_DIR wins. Otherwise the first folder under `root` whose
-    config.json describes a ...ForCausalLM model and that has weights.
+    config.json describes a ...ForCausalLM model and that has weights; with
+    `hidden_size`, only a model of that width (Qwen 3 4B: 2560, 8B: 4096),
+    so two attached sizes are told apart.
     """
     override = os.environ.get("NTL_LLM_DIR")
     if override:
@@ -38,13 +40,17 @@ def find_llm(root="/kaggle/input"):
     for config in sorted(Path(root).rglob("config.json")):
         folder = config.parent
         try:
-            architectures = json.loads(config.read_text()).get("architectures") or []
+            settings = json.loads(config.read_text())
         except (json.JSONDecodeError, OSError):
             continue
+        architectures = settings.get("architectures") or []
         has_weights = any(folder.glob("*.safetensors")) or (folder / "pytorch_model.bin").exists()
+        if hidden_size is not None and settings.get("hidden_size") != hidden_size:
+            continue
         if has_weights and any(a.endswith("ForCausalLM") for a in architectures):
             return str(folder)
-    raise FileNotFoundError(f"no causal language model under {root}: attach one (e.g. Qwen 3) as an input")
+    width = f" of hidden size {hidden_size}" if hidden_size else ""
+    raise FileNotFoundError(f"no causal language model{width} under {root}: attach one (e.g. Qwen 3) as an input")
 
 
 def _load(source):

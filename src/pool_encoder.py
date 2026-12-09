@@ -16,7 +16,8 @@ train.csv's prompts). Outputs:
 - <name>.csv: the score.
 
 `name` is deberta_pool by default. build=build_pool_qwen_lora trains a LoRA
-on Qwen 3 4B instead (attach Qwen 3 instead of deberta-v3-base).
+on Qwen 3 4B instead (attach Qwen 3 instead of deberta-v3-base), and
+build=build_pool_qwen8b_lora one on Qwen 3 8B.
 pretrained=download_pretrained() trains DeBERTa-v3-large instead (internet on).
 """
 
@@ -91,6 +92,22 @@ def build_pool_qwen_lora(**kwargs):
     settings.update(kwargs)
     pretrained = settings.pop("pretrained", None) or find_llm()
     return FineTunedEncoder(pretrained, **settings)
+
+
+def build_pool_qwen8b_lora(**kwargs):
+    """Qwen 3 8B, first 18 of its 36 layers, otherwise as build_pool_qwen_lora.
+
+    Each of its layers is about 1.9 times the work of a 4B layer, so on the
+    same 71,500 passages training should take about 7 hours on one T4
+    (the 4B took 3.7); the 18 layers weigh about 8 GB in 16 bits.
+    time_limit_hours=10 stops it before Kaggle's 12 hours.
+    """
+    from src.features.llm import find_llm
+
+    settings = dict(keep_layers=18, time_limit_hours=10)
+    settings.update(kwargs)
+    settings["pretrained"] = settings.get("pretrained") or find_llm(hidden_size=4096)
+    return build_pool_qwen_lora(**settings)
 
 
 def main(out_dir=".", per_label=PER_LABEL, matched=True, name="deberta_pool", build=None, **encoder_settings):

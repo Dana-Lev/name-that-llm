@@ -325,6 +325,7 @@ class FineTunedEncoder:
 
         started = time.time()
         step = 0
+        bad_in_a_row = 0
         for epoch in range(self.epochs):
             self.encoder_.train()
             self.dropout_.train()
@@ -336,6 +337,10 @@ class FineTunedEncoder:
                 loss = nn.functional.cross_entropy(
                     logits.float(), target, weight=class_weights, label_smoothing=self.label_smoothing
                 )
+                # 16-bit overflow in the frozen model gives a NaN loss: fail early, not 8 hours later.
+                bad_in_a_row = 0 if torch.isfinite(loss) else bad_in_a_row + 1
+                if bad_in_a_row >= 20:
+                    raise FloatingPointError(f"the loss was not finite for 20 steps in a row (step {step})")
                 scaler.scale(loss).backward()
                 scaler.unscale_(optimizer)
                 nn.utils.clip_grad_norm_(parameters, 1.0)
@@ -379,6 +384,8 @@ class FineTunedEncoder:
         settings = {"classes": self.classes_.tolist(), "batch_size": self.batch_size,
                     "max_length": self.max_length, "fast": self.fast, "lora_rank": self.lora_rank,
                     "lora_alpha": self.lora_alpha, "keep_layers": self.keep_layers}  # fmt: skip
+        if self.lora_rank:  # which base model to load again, when two sizes are attached
+            settings["base_hidden_size"] = self.encoder_.config.hidden_size
         (folder / MARKER_FILE).write_text(json.dumps(settings))
         return folder
 
@@ -435,7 +442,7 @@ def load_encoder(folder, base=None):
     if lora_rank:
         from src.features.llm import find_llm
 
-        model._load_network(base or find_llm())
+        model._load_network(base or find_llm(hidden_size=settings.get("base_hidden_size")))
         lora = torch.load(folder / LORA_FILE, map_location="cpu")
         missing = set(lora) - set(model.encoder_.state_dict())
         assert not missing, f"LoRA weights with no place in the base model: {sorted(missing)[:3]}"

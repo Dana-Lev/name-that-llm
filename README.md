@@ -82,6 +82,8 @@ fold, saves out-of-fold probabilities to `oof/`, and appends rows to `experiment
 | Qwen 3 8B, first 18 layers, LoRA-tuned on the open pool only (scored on all of train.csv) | 0.567 | | |
 | The two-prefix GLM blend plus the LoRA Qwen 8B (its weight, the DeBERTas' and the GLM weight picked on the other folds; at weight 1 with the rest unchanged: 0.674, better in 4 of 5 folds) | 0.669 | | |
 | The two-prefix GLM blend plus the LoRA Qwen 8B at weight 1, the rest unchanged | 0.674 | | 0.626 |
+| The Qwen 8B LoRA trained 2 more epochs on train.csv (each fold on the other four; lr 5e-5, 1.5e-4 scored 0.583) | 0.586 | | |
+| The 0.626 blend with that 8B in place of the pool-only one, still at weight 1 (better in 3 of 5 folds) | 0.677 | | |
 
 Balanced accuracy, mean of 5 prompt-grouped folds; the standard deviation across folds is 0.01–0.03.
 Random guessing scores 0.056.
@@ -138,7 +140,7 @@ does the same with the first 18 of Qwen 3 8B's 36 layers, on the same passages, 
 compare directly; each layer is about 1.9 times the work, so about 7 hours. `train_qwen8b_lora_tuned.ipynb`
 (`src/train_finetune.py`) trains that 8B model further on `train.csv`, which no pool model has seen:
 for each fold on the other four, scoring the held-out fold so the result compares with the model as it
-was, at two learning rates, then on all of `train.csv` with the better one; about 4 hours. `train_deberta_pool_large.ipynb`
+was, at two learning rates, then on all of `train.csv` with the better one; it took 3.8 hours. `train_deberta_pool_large.ipynb`
 fine-tunes DeBERTa-v3-large, about 3 times the base model's size, on up to 8,000 pool passages per
 model for 2 epochs with the per-model loss weight; it needs internet on, since it downloads the
 weights, and recomputes activations in the backward pass so the model fits on one T4. A submission notebook loads
@@ -168,6 +170,10 @@ at weight 1 and the GLM step unchanged: 0.674 on `train.csv` against 0.662, bett
 The weight stays at 1, below the best local one, because the 4B LoRA's local gain turned into a
 loss on the public board. It needs the two-prefix blend's inputs plus Qwen 3 8B and the output of
 `train_qwen8b_lora_pool.ipynb`; the 4B, which the feature model uses, is told apart by its width.
+
+`submission_pool_glm_prefix_qwen8b_tuned_blend.ipynb` is that blend with the 8B from
+`train_qwen8b_lora_tuned.ipynb` in its place, still at weight 1: 0.677 on `train.csv` against 0.674.
+It needs the same inputs with the output of that notebook in place of `train_qwen8b_lora_pool.ipynb`.
 
 `train_family_specialists.ipynb` trains, for each maker (GPT, Gemini, Claude), a DeBERTa and TF-IDF and
 style models on open-pool passages of that maker's models only (`src/family_experiment.py`). Most of

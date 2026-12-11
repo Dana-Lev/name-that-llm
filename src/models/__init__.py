@@ -1,5 +1,7 @@
 """Every model that can be cross-validated or submitted, by name."""
 
+from functools import partial
+
 from src.models.balance import Balanced
 from src.models.blend import LogProbBlend
 from src.models.glm_model import GatedGLMBlend, TwoPrefixGLMBlend
@@ -197,8 +199,15 @@ def load_qwen8b_lora_pool():
     return SavedEncoder("qwen8b_lora_pool")
 
 
-def build_pool_qwen8b_large_blend(qwen8b_weight=1.0):
-    """build_pool_large_blend plus the LoRA-tuned Qwen 3 8B."""
+def load_qwen8b_lora_tuned():
+    """qwen8b_lora_pool trained 2 more epochs on all of train.csv at lr 5e-5
+    (train_qwen8b_lora_tuned.ipynb): 0.586 on held-out folds of train.csv
+    against 0.567. Loads on top of the attached Qwen 3 8B."""
+    return SavedEncoder("qwen8b_lora_tuned")
+
+
+def build_pool_qwen8b_large_blend(qwen8b_weight=1.0, qwen8b=load_qwen8b_lora_pool):
+    """build_pool_large_blend plus a LoRA-tuned Qwen 3 8B (`qwen8b` loads it)."""
     return LogProbBlend(
         [
             (build_pool_tfidf_logreg, 1.0),
@@ -206,7 +215,7 @@ def build_pool_qwen8b_large_blend(qwen8b_weight=1.0):
             (load_deberta_pool_large, 1.0),
             (load_deberta_pool_big, 0.5),
             (build_llm_logreg, 0.5),
-            (load_qwen8b_lora_pool, qwen8b_weight),
+            (qwen8b, qwen8b_weight),
         ]
     )
 
@@ -220,6 +229,17 @@ def build_pool_glm_prefix_qwen8b_blend():
     plus Qwen 3 8B and the output of ntl-train-qwen8b-lora-pool.
     """
     return TwoPrefixGLMBlend(build_pool_qwen8b_large_blend)
+
+
+def build_pool_glm_prefix_qwen8b_tuned_blend():
+    """pool_glm_prefix_qwen8b_blend with the 8B also trained on train.csv
+    (load_qwen8b_lora_tuned) in place of the pool-only one, still at weight 1:
+    0.677 on held-out folds against 0.674, better in 3 of 5 folds. Weight 1.5
+    scored 0.678; 1 is kept so only the 8B changes. Needs the inputs of
+    pool_glm_prefix_qwen8b_blend with the output of ntl-train-qwen8b-lora-tuned
+    in place of ntl-train-qwen8b-lora-pool.
+    """
+    return TwoPrefixGLMBlend(partial(build_pool_qwen8b_large_blend, qwen8b=load_qwen8b_lora_tuned))
 
 
 def build_pool_glm_offset_blend():
@@ -256,6 +276,8 @@ MODELS = {
     "pool_glm_prefix_large_blend": build_pool_glm_prefix_large_blend,
     "qwen8b_lora_pool": load_qwen8b_lora_pool,
     "pool_glm_prefix_qwen8b_blend": build_pool_glm_prefix_qwen8b_blend,
+    "qwen8b_lora_tuned": load_qwen8b_lora_tuned,
+    "pool_glm_prefix_qwen8b_tuned_blend": build_pool_glm_prefix_qwen8b_tuned_blend,
 }
 
 # Kaggle inputs each model needs besides the competition data (see
@@ -300,6 +322,10 @@ INPUTS["qwen8b_lora_pool"] = ("llm:8b", "encoder:qwen8b_lora_pool")
 INPUTS["pool_glm_prefix_qwen8b_blend"] = (
     *INPUTS["pool_glm_prefix_large_blend"], "llm:8b", "encoder:qwen8b_lora_pool",
 )
+INPUTS["qwen8b_lora_tuned"] = ("llm:8b", "encoder:qwen8b_lora_tuned")
+INPUTS["pool_glm_prefix_qwen8b_tuned_blend"] = (
+    *INPUTS["pool_glm_prefix_large_blend"], "llm:8b", "encoder:qwen8b_lora_tuned",
+)
 
 # Models too heavy for a quick test: they fine-tune or run a pretrained
 # network, or train on the open pool. Run them on Kaggle.
@@ -325,4 +351,6 @@ NEURAL = {
     "pool_glm_prefix_large_blend",
     "qwen8b_lora_pool",
     "pool_glm_prefix_qwen8b_blend",
+    "qwen8b_lora_tuned",
+    "pool_glm_prefix_qwen8b_tuned_blend",
 }

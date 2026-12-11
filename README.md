@@ -81,6 +81,7 @@ fold, saves out-of-fold probabilities to `oof/`, and appends rows to `experiment
 | The large-DeBERTa GLM blend with both GLM models also run under a second prompt prefix (C and weight picked on the other folds) | 0.661 | | 0.624 |
 | Qwen 3 8B, first 18 layers, LoRA-tuned on the open pool only (scored on all of train.csv) | 0.567 | | |
 | The two-prefix GLM blend plus the LoRA Qwen 8B (its weight, the DeBERTas' and the GLM weight picked on the other folds; at weight 1 with the rest unchanged: 0.674, better in 4 of 5 folds) | 0.669 | | |
+| The two-prefix GLM blend plus the LoRA Qwen 8B at weight 1, the rest unchanged | 0.674 | | 0.626 |
 
 Balanced accuracy, mean of 5 prompt-grouped folds; the standard deviation across folds is 0.01–0.03.
 Random guessing scores 0.056.

@@ -37,6 +37,7 @@ SOURCES = [
     "src/llm_experiment.py",
     "src/pool_experiment.py",
     "src/pool_encoder.py",
+    "src/train_finetune.py",
     "src/models/family_model.py",
     "src/family_experiment.py",
     "src/segrun/segio.py",
@@ -208,6 +209,17 @@ EXPERIMENTS = {
         "`train.csv`. This trains a model for later submissions: do not submit it.",
         'from src.pool_encoder import build_pool_qwen8b_lora, main\n\n'
         'main(name="qwen8b_lora_pool", build=build_pool_qwen8b_lora)',
+    ),
+    # Needs a GPU session, Qwen 3 8B and the output of ntl-train-qwen8b-lora-pool attached.
+    # About 4 hours.
+    "train_qwen8b_lora_tuned.ipynb": (
+        "the LoRA Qwen 3 8B trained further on train.csv",
+        "then continue training the pool-trained LoRA Qwen 3 8B on `train.csv`: per fold on the "
+        "other four folds (two learning rates), scoring the held-out fold, then on all of "
+        "`train.csv` with the better rate, and save it. This trains a model for later "
+        "submissions: do not submit it.",
+        'from src.train_finetune import main\n\n'
+        'main()',
     ),
     # Needs GPU T4 x2 and, attached: the output of the public notebook
     # estopadilla/ntl-glm-likelihood-train (the compiled ntl-segrun) and the segment datasets

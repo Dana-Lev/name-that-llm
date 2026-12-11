@@ -170,6 +170,7 @@ class FineTunedEncoder:
         lora_alpha=32,
         keep_layers=None,
         gradient_checkpointing=False,
+        start_from=None,
     ):
         """fast=True is for large training sets on a GPU: 16-bit arithmetic
         and batches of passages of similar length. progress_every=N prints
@@ -181,7 +182,9 @@ class FineTunedEncoder:
         lora_rank=r trains a LoRA correction of rank r on a frozen 16-bit
         model (for a large language model) instead of all weights;
         keep_layers=n keeps only its first n layers. gradient_checkpointing
-        recomputes activations in the backward pass to save GPU memory."""
+        recomputes activations in the backward pass to save GPU memory.
+        start_from=folder continues training a model saved with .save()
+        (same classes and settings) instead of starting a new head."""
         self.pretrained = pretrained
         self.epochs = epochs
         self.lr = lr
@@ -199,6 +202,7 @@ class FineTunedEncoder:
         self.lora_alpha = lora_alpha
         self.keep_layers = keep_layers
         self.gradient_checkpointing = gradient_checkpointing
+        self.start_from = start_from
 
     def _load_network(self, source):
         """Tokenizer and encoder from `source`, on self.device_."""
@@ -296,9 +300,14 @@ class FineTunedEncoder:
         torch.manual_seed(self.seed)
         rng = np.random.default_rng(self.seed)
         self.device_ = pick_device()
-        self._load_network(find_pretrained(self.pretrained))
+        if self.start_from and not self.lora_rank:  # a full model was saved whole
+            self._load_network(self.start_from)
+        else:
+            self._load_network(find_pretrained(self.pretrained))
         self.dropout_ = nn.Dropout(0.1)
         self.head_ = nn.Linear(self.encoder_.config.hidden_size, len(self.classes_)).to(self.device_)
+        if self.start_from:
+            self._load_saved_weights(Path(self.start_from))
 
         # The new layer starts from random weights, so it gets a larger step
         # than the pretrained encoder.
@@ -366,6 +375,23 @@ class FineTunedEncoder:
             if self.verbose:
                 print(f"epoch {epoch + 1}/{self.epochs}: training loss {total / seen:.3f}", flush=True)
         return self
+
+    def _load_saved_weights(self, folder):
+        """The head, and for LoRA the LoRA weights, of a model saved with .save()."""
+        import torch
+
+        settings = json.loads((folder / MARKER_FILE).read_text())
+        if settings["classes"] != self.classes_.tolist():
+            raise ValueError(f"{folder} knows classes {settings['classes']}, not {self.classes_.tolist()}")
+        for key in ("lora_rank", "keep_layers"):
+            if settings.get(key) != getattr(self, key):
+                raise ValueError(f"{folder} was saved with {key}={settings.get(key)}, not {getattr(self, key)}")
+        if self.lora_rank:
+            lora = torch.load(folder / LORA_FILE, map_location="cpu")
+            missing = set(lora) - set(self.encoder_.state_dict())
+            assert not missing, f"LoRA weights with no place in the base model: {sorted(missing)[:3]}"
+            self.encoder_.load_state_dict(lora, strict=False)
+        self.head_.load_state_dict(torch.load(folder / HEAD_FILE, map_location="cpu"))
 
     def save(self, folder):
         """Write everything predict_proba needs; load it back with load_encoder."""

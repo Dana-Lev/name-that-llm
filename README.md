@@ -135,7 +135,10 @@ with LoRA (rank 16 on every linear layer, written in `src/models/transformer.py`
 pool passages in 3.7 hours; it needs Qwen 3 4B and the open pool attached and saves only the LoRA
 weights, which a submission loads on top of the attached Qwen 3 4B. `train_qwen8b_lora_pool.ipynb`
 does the same with the first 18 of Qwen 3 8B's 36 layers, on the same passages, so the two sizes
-compare directly; each layer is about 1.9 times the work, so about 7 hours. `train_deberta_pool_large.ipynb`
+compare directly; each layer is about 1.9 times the work, so about 7 hours. `train_qwen8b_lora_tuned.ipynb`
+(`src/train_finetune.py`) trains that 8B model further on `train.csv`, which no pool model has seen:
+for each fold on the other four, scoring the held-out fold so the result compares with the model as it
+was, at two learning rates, then on all of `train.csv` with the better one; about 4 hours. `train_deberta_pool_large.ipynb`
 fine-tunes DeBERTa-v3-large, about 3 times the base model's size, on up to 8,000 pool passages per
 model for 2 epochs with the per-model loss weight; it needs internet on, since it downloads the
 weights, and recomputes activations in the backward pass so the model fits on one T4. A submission notebook loads

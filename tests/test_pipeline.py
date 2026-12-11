@@ -328,3 +328,27 @@ def test_find_saved_encoder(tmp_path, monkeypatch):
     assert find_saved_encoder(tmp_path, name="deberta_pool") == saved
     with pytest.raises(FileNotFoundError):
         find_saved_encoder(tmp_path, name="deberta_pool_big")
+
+
+def test_held_out_probs_never_predicts_a_passage_it_trained_on():
+    import pandas as pd
+
+    from src.data import LABELS
+    from src.train_finetune import held_out_probs
+
+    df = pd.DataFrame({"text": [f"passage {i}" for i in range(36)], "label": np.arange(36) % 18})
+    folds = np.arange(36) // 12  # three folds
+
+    class Memorizer:
+        def fit(self, texts, y):
+            self.seen_ = set(texts)
+            self.classes_ = np.unique(y)
+            return self
+
+        def predict_proba(self, texts):
+            assert not self.seen_ & set(texts), "predicted a passage it trained on"
+            return np.full((len(texts), len(self.classes_)), 1 / len(self.classes_))
+
+    probs = held_out_probs(df, folds, lambda: Memorizer())
+    assert probs.shape == (36, len(LABELS))
+    assert np.allclose(probs.sum(axis=1), 1)

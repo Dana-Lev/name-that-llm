@@ -83,7 +83,7 @@ fold, saves out-of-fold probabilities to `oof/`, and appends rows to `experiment
 | The two-prefix GLM blend plus the LoRA Qwen 8B (its weight, the DeBERTas' and the GLM weight picked on the other folds; at weight 1 with the rest unchanged: 0.674, better in 4 of 5 folds) | 0.669 | | |
 | The two-prefix GLM blend plus the LoRA Qwen 8B at weight 1, the rest unchanged | 0.674 | | 0.626 |
 | The Qwen 8B LoRA trained 2 more epochs on train.csv (each fold on the other four; lr 5e-5, 1.5e-4 scored 0.583) | 0.586 | | |
-| The 0.626 blend with that 8B in place of the pool-only one, still at weight 1 (better in 3 of 5 folds) | 0.677 | | |
+| The 0.626 blend with that 8B in place of the pool-only one, still at weight 1 (better in 3 of 5 folds) | 0.677 | 0.628 |
 
 Balanced accuracy, mean of 5 prompt-grouped folds; the standard deviation across folds is 0.01–0.03.
 Random guessing scores 0.056.

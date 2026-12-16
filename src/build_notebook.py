@@ -46,6 +46,8 @@ SOURCES = [
     "src/segrun/run_pipeline_prefix.py",
     "src/features/glm.py",
     "src/glm_experiment.py",
+    "src/models/class_lm.py",
+    "src/class_lm_experiment.py",
 ]
 
 # notebook file name -> (title, arguments of make_submission)
@@ -226,6 +228,18 @@ EXPERIMENTS = {
         "submissions: do not submit it.",
         'from src.train_finetune import main\n\n'
         'main()',
+    ),
+    # Needs GPU T4 x2, Qwen 3 4B (Models: qwen-lm/qwen-3, transformers 4b) and the open pool
+    # attached. About 2.5 hours of training on one T4 (stops at 5 hours and still saves), then
+    # under an hour scoring every train.csv passage under all 18 tags on both T4s. Its output
+    # (the LoRA weights and the train.csv scores) is an input of a later submission.
+    "train_class_lm.ipynb": (
+        "a class-tagged language model trained on the public open pool",
+        "then train Qwen 3 4B with LoRA to continue a tag naming the model (\"Model: "
+        "gpt-5.6-luna\") with that model's passages, on 1,000 open-pool passages per model, save "
+        "the LoRA weights, and score every `train.csv` passage under each of the 18 tags. This "
+        "trains a model for later submissions: do not submit it.",
+        "from src.class_lm_experiment import main\n\nmain()",
     ),
     # Needs GPU T4 x2 and, attached: the output of the public notebook
     # estopadilla/ntl-glm-likelihood-train (the compiled ntl-segrun) and the segment datasets

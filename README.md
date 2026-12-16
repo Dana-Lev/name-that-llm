@@ -186,6 +186,18 @@ It did not help. No specialist alone splits its family as well as the blend (GPT
 reach 0.635, but picked on 4 folds and scored on the fifth they add 0.0004: the specialists learn
 from the same pool as the blend's DeBERTas and add little they do not already know.
 
+`train_class_lm.ipynb` trains a generative classifier (`src/models/class_lm.py`,
+`src/class_lm_experiment.py`). Qwen 3 4B with LoRA learns to continue a tag that names the model,
+`Model: gpt-5.6-luna` followed by a blank line, with that model's passage, on 1,000 open-pool
+passages per model. A passage then gets, for each of the 18 tags, log p(passage | tag) summed over
+its tokens; the passage is tokenized once and each tag put in front, so every class scores the same
+tokens. With equal priors the best tag is the most likely author, as in the GLM step, but for all 18
+models and not only the two with public weights. It is aimed at the errors within a lab, 63% of the
+blend's errors, so the notebook also reports how well it picks the right model when the lab is
+known. Every `train.csv` passage is scored under all 18 tags (held out: the LM sees only the pool),
+so blends can be tried locally before a submission spends GPU time on it. GPU T4 x2, Qwen 3 4B and
+the open pool attached; it trains on one T4 and scores on both.
+
 `python -m src.predict --model tfidf_style_blend --assign` does the
 same locally.
 
@@ -206,6 +218,10 @@ same locally.
   [jinghengwu/ntl-glm53-iq3xxs-segs-a](https://www.kaggle.com/datasets/jinghengwu/ntl-glm53-iq3xxs-segs-a) and
   [jinghengwu/ntl-glm53-iq3xxs-segs-b](https://www.kaggle.com/datasets/jinghengwu/ntl-glm53-iq3xxs-segs-b).
   Our runs up to 2026-11-29 used jamesliebel's byte-identical mirrors of them, whose files were withdrawn on 2026-11-29.
+- Class-tagged language model: the idea of scoring a passage under a model-name tag comes from
+  sanpier's GPT-only class LM (`ntl-classlm-gpt4`), used in the public notebook
+  [areebbb/0-735-the-model-lineup](https://www.kaggle.com/code/areebbb/0-735-the-model-lineup).
+  Our code in `src/models/class_lm.py` is written from scratch and covers all 18 models.
 
 ## Validation
 

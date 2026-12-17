@@ -59,3 +59,21 @@ def assign_within_groups(probs, groups):
         row_idx, col_idx = linear_sum_assignment(-np.tile(log_probs[rows], (1, copies)))
         predicted[rows[row_idx]] = col_idx % n_classes
     return predicted
+
+
+def centre_within_groups(log_probs, groups, alpha=0.25):
+    """Subtract alpha x the group's mean log-probability from each passage in the group.
+
+    Passages answering one prompt share whatever the prompt does to the
+    models' scores: a topic that reads as Claude-like raises Claude for all
+    of them. Taking out part of the group's average leaves what sets each
+    passage apart from its neighbours. Groups of one passage are left alone.
+    """
+    log_probs = np.asarray(log_probs, dtype=float)
+    groups = np.asarray(groups)
+    out = log_probs.copy()
+    for group in np.unique(groups):
+        rows = groups == group
+        if rows.sum() > 1:
+            out[rows] -= alpha * log_probs[rows].mean(axis=0)
+    return out

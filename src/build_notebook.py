@@ -25,6 +25,8 @@ SOURCES = [
     "src/models/linear.py",
     "src/models/blend.py",
     "src/models/balance.py",
+    "src/prompts.py",
+    "src/models/centred.py",
     "src/models/offsets.py",
     "src/models/transformer.py",
     "src/pool.py",
@@ -32,7 +34,6 @@ SOURCES = [
     "src/models/glm_model.py",
     "src/models/glm_prefix_member.json",
     "src/models/__init__.py",
-    "src/prompts.py",
     "src/predict.py",
     "src/llm_experiment.py",
     "src/pool_experiment.py",
@@ -138,6 +139,12 @@ NOTEBOOKS = {
     "submission_pool_glm_prefix_qwen8b_tuned_blend.ipynb": (
         "the two-prefix GLM blend plus the Qwen 3 8B LoRA also trained on train.csv",
         {"model": "pool_glm_prefix_qwen8b_tuned_blend", "assign": False},
+    ),
+    # The same blend with its test predictions centred within prompt groups found by clustering;
+    # the same inputs. The clustering adds a minute or two.
+    "submission_pool_glm_prefix_qwen8b_tuned_centred_blend.ipynb": (
+        "the 0.628 blend, centred within prompt groups",
+        {"model": "pool_glm_prefix_qwen8b_tuned_centred_blend", "assign": False},
     ),
     # A probe, not a contender: the LoRA-tuned Qwen alone (0.547 on train.csv), to see whether
     # it holds up on the test prompts. Needs a GPU session, Qwen 3 4B and the output of

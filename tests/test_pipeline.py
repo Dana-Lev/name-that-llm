@@ -352,3 +352,12 @@ def test_held_out_probs_never_predicts_a_passage_it_trained_on():
     probs = held_out_probs(df, folds, lambda: Memorizer())
     assert probs.shape == (36, len(LABELS))
     assert np.allclose(probs.sum(axis=1), 1)
+
+
+def test_centre_within_groups():
+    from src.prompts import centre_within_groups
+
+    log_probs = np.log(np.array([[0.7, 0.3], [0.6, 0.4], [0.2, 0.8]]))
+    out = centre_within_groups(log_probs, np.array([0, 0, 1]), alpha=0.5)
+    assert np.allclose(out[0], log_probs[0] - 0.5 * log_probs[:2].mean(axis=0))
+    assert np.allclose(out[2], log_probs[2])  # a group of one is left alone

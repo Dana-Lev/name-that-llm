@@ -175,6 +175,16 @@ loss on the public board. It needs the two-prefix blend's inputs plus Qwen 3 8B 
 `train_qwen8b_lora_tuned.ipynb` in its place, still at weight 1: 0.677 on `train.csv` against 0.674.
 It needs the same inputs with the output of that notebook in place of `train_qwen8b_lora_pool.ipynb`.
 
+`submission_pool_glm_prefix_qwen8b_tuned_centred_blend.ipynb` is the 0.628 blend with its test
+predictions centred within prompt groups (`src/models/centred.py`). The passages are grouped by topic
+words as in step 4 (`src.prompts.cluster_prompts`), and each passage loses a quarter of its group's
+mean log-probability, so what the prompt does to every passage's scores cancels. Unlike step 4 it
+forces nothing: two passages of a group can still get the same model. On `train.csv`, with groups found
+by clustering, it scores 0.693 against 0.677, better in 5 of 5 folds. The test is not a full grid like
+`train.csv`, so we also kept only 3, 5 or 9 passages of each prompt and clustered those: the gain was
+0.009 to 0.015, and alpha 0.25 was the safest across those sizes (0.5 gains more on large groups and
+less on small ones). It needs the same inputs as the 0.628 blend.
+
 `train_family_specialists.ipynb` trains, for each maker (GPT, Gemini, Claude), a DeBERTa and TF-IDF and
 style models on open-pool passages of that maker's models only (`src/family_experiment.py`). Most of
 the GLM blend's errors are within a family: on `train.csv` it splits a GPT passage among the five GPT
@@ -224,6 +234,9 @@ same locally.
   [jinghengwu/ntl-glm53-iq3xxs-segs-a](https://www.kaggle.com/datasets/jinghengwu/ntl-glm53-iq3xxs-segs-a) and
   [jinghengwu/ntl-glm53-iq3xxs-segs-b](https://www.kaggle.com/datasets/jinghengwu/ntl-glm53-iq3xxs-segs-b).
   Our runs up to 2026-11-29 used jamesliebel's byte-identical mirrors of them, whose files were withdrawn on 2026-11-29.
+- Prompt centring: the idea of a prompt-centred view of the scores comes from the public notebook
+  [areebbb/0-735-the-model-lineup](https://www.kaggle.com/code/areebbb/0-735-the-model-lineup); our
+  grouping (`src/prompts.py`, from step 4) and centring are our own code.
 - Class-tagged language model: the idea of scoring a passage under a model-name tag comes from
   sanpier's GPT-only class LM (`ntl-classlm-gpt4`), used in the public notebook
   [areebbb/0-735-the-model-lineup](https://www.kaggle.com/code/areebbb/0-735-the-model-lineup).
@@ -246,7 +259,7 @@ src/
   models/linear.py        logistic regression on TF-IDF and on style features
   models/blend.py         adds the log-probabilities of several models
   models/__init__.py      the list of models by name
-  prompts.py              groups passages by prompt; one model per prompt
+  prompts.py              groups passages by prompt; one model per prompt; centring
   train.py                cross-validation entry point
   predict.py              fit on all data, write submission.parquet
   build_notebook.py       generates the Kaggle submission notebooks

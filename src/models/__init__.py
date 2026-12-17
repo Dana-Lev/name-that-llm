@@ -4,6 +4,7 @@ from functools import partial
 
 from src.models.balance import Balanced
 from src.models.blend import LogProbBlend
+from src.models.centred import PromptCentred
 from src.models.glm_model import GatedGLMBlend, TwoPrefixGLMBlend
 from src.models.linear import build_llm_logreg, build_style_logreg, build_tfidf_logreg
 from src.models.offsets import GLM_BLEND_OFFSETS, Offset
@@ -251,6 +252,13 @@ def build_pool_glm_offset_blend():
     return Offset(build_pool_glm_blend, GLM_BLEND_OFFSETS)
 
 
+
+def build_pool_glm_prefix_qwen8b_tuned_centred_blend():
+    """The 0.628 blend with its test predictions centred within prompt groups
+    (src/models/centred.py, alpha 0.25): 0.693 on train.csv against 0.677,
+    better in 5 of 5 folds, with groups found by clustering."""
+    return PromptCentred(build_pool_glm_prefix_qwen8b_tuned_blend, alpha=0.25)
+
 MODELS = {
     "tfidf_logreg": build_tfidf_logreg,
     "style_logreg": build_style_logreg,
@@ -278,6 +286,7 @@ MODELS = {
     "pool_glm_prefix_qwen8b_blend": build_pool_glm_prefix_qwen8b_blend,
     "qwen8b_lora_tuned": load_qwen8b_lora_tuned,
     "pool_glm_prefix_qwen8b_tuned_blend": build_pool_glm_prefix_qwen8b_tuned_blend,
+    "pool_glm_prefix_qwen8b_tuned_centred_blend": build_pool_glm_prefix_qwen8b_tuned_centred_blend,
 }
 
 # Kaggle inputs each model needs besides the competition data (see
@@ -326,6 +335,7 @@ INPUTS["qwen8b_lora_tuned"] = ("llm:8b", "encoder:qwen8b_lora_tuned")
 INPUTS["pool_glm_prefix_qwen8b_tuned_blend"] = (
     *INPUTS["pool_glm_prefix_large_blend"], "llm:8b", "encoder:qwen8b_lora_tuned",
 )
+INPUTS["pool_glm_prefix_qwen8b_tuned_centred_blend"] = INPUTS["pool_glm_prefix_qwen8b_tuned_blend"]
 
 # Models too heavy for a quick test: they fine-tune or run a pretrained
 # network, or train on the open pool. Run them on Kaggle.
@@ -353,4 +363,5 @@ NEURAL = {
     "pool_glm_prefix_qwen8b_blend",
     "qwen8b_lora_tuned",
     "pool_glm_prefix_qwen8b_tuned_blend",
+    "pool_glm_prefix_qwen8b_tuned_centred_blend",
 }

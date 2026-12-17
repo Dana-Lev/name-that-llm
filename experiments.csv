@@ -32,3 +32,5 @@ date,owner,name,git_commit,cv_mean,cv_std,public_lb,notes
 2026-12-09,Dana,pool_glm_prefix_qwen8b_blend,235f8e3,0.6735,0.0213,0.626,two-prefix GLM blend + qwen8b_lora_pool at weight 1; base and GLM step otherwise unchanged (GLM weight 2.0 on the top 30%)
 2026-12-11,Dana,qwen8b_lora_tuned,1d1fb47,0.5860,,,qwen8b_lora_pool trained 2 more epochs on train.csv; each fold on the other four; lr 5e-5 (lr 1.5e-4: 0.5831); 3.8 h on Kaggle
 2026-12-11,Dana,pool_glm_prefix_qwen8b_tuned_blend,1c0ab26,0.6768,0.0235,0.628,pool_glm_prefix_qwen8b_blend with qwen8b_lora_tuned in place of qwen8b_lora_pool at weight 1 (weight 1.5: 0.6783; both 8Bs at 1: 0.6728)
+2026-12-17,Dana,class_lm,f683486,0.4130,,,"Qwen 3 4B LoRA class-tagged LM on 1,000 pool passages per model; argmax of log p(passage | tag); 0.502 when the lab is known; 2.6 h on Kaggle"
+2026-12-17,Dana,pool_glm_prefix_qwen8b_tuned_blend + class_lm,f683486,0.6768,,,"class_lm added to the 0.628 blend (all 18, within lab, top 2-4 candidates; summed or per-token): best 0.6783 on all folds, 0.6742-0.6768 with the weight picked on the other folds; no gain"

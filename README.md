@@ -197,6 +197,12 @@ blend's errors, so the notebook also reports how well it picks the right model w
 known. Every `train.csv` passage is scored under all 18 tags (held out: the LM sees only the pool),
 so blends can be tried locally before a submission spends GPU time on it. GPU T4 x2, Qwen 3 4B and
 the open pool attached; it trains on one T4 and scores on both.
+It did not help. Alone it scores 0.413 on `train.csv` (2.6 hours on Kaggle). When the lab is known it
+picks the right model 0.502 of the time (GPT 0.468, Gemini 0.400, Claude 0.593), against 0.69-0.76 for the
+blend: of the blend's 548 within-lab errors it gets 192 right, but it is wrong on 734 of the 1,646 the
+blend gets right. Added to the 0.628 blend in every way tried (over all 18 models, within the lab, among
+the blend's top 2-4 candidates; summed or per-token log-likelihood) the best weight reaches 0.678
+against 0.677, and with the weight picked on the other four folds 0.674-0.677: no gain.
 
 `python -m src.predict --model tfidf_style_blend --assign` does the
 same locally.

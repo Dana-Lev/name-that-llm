@@ -259,6 +259,13 @@ def build_pool_glm_prefix_qwen8b_tuned_centred_blend():
     better in 5 of 5 folds, with groups found by clustering."""
     return PromptCentred(build_pool_glm_prefix_qwen8b_tuned_blend, alpha=0.25)
 
+
+def build_pool_glm_prefix_qwen8b_tuned_centred_strong_blend():
+    """As the centred blend with alpha 0.5: 0.700 on train.csv against 0.693 at 0.25,
+    which scored 0.638 on the public board. It gains more on large prompt groups and
+    less on small ones."""
+    return PromptCentred(build_pool_glm_prefix_qwen8b_tuned_blend, alpha=0.5)
+
 MODELS = {
     "tfidf_logreg": build_tfidf_logreg,
     "style_logreg": build_style_logreg,
@@ -287,6 +294,7 @@ MODELS = {
     "qwen8b_lora_tuned": load_qwen8b_lora_tuned,
     "pool_glm_prefix_qwen8b_tuned_blend": build_pool_glm_prefix_qwen8b_tuned_blend,
     "pool_glm_prefix_qwen8b_tuned_centred_blend": build_pool_glm_prefix_qwen8b_tuned_centred_blend,
+    "pool_glm_prefix_qwen8b_tuned_centred_strong_blend": build_pool_glm_prefix_qwen8b_tuned_centred_strong_blend,
 }
 
 # Kaggle inputs each model needs besides the competition data (see
@@ -336,6 +344,7 @@ INPUTS["pool_glm_prefix_qwen8b_tuned_blend"] = (
     *INPUTS["pool_glm_prefix_large_blend"], "llm:8b", "encoder:qwen8b_lora_tuned",
 )
 INPUTS["pool_glm_prefix_qwen8b_tuned_centred_blend"] = INPUTS["pool_glm_prefix_qwen8b_tuned_blend"]
+INPUTS["pool_glm_prefix_qwen8b_tuned_centred_strong_blend"] = INPUTS["pool_glm_prefix_qwen8b_tuned_blend"]
 
 # Models too heavy for a quick test: they fine-tune or run a pretrained
 # network, or train on the open pool. Run them on Kaggle.
@@ -364,4 +373,5 @@ NEURAL = {
     "qwen8b_lora_tuned",
     "pool_glm_prefix_qwen8b_tuned_blend",
     "pool_glm_prefix_qwen8b_tuned_centred_blend",
+    "pool_glm_prefix_qwen8b_tuned_centred_strong_blend",
 }

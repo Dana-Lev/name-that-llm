@@ -146,6 +146,11 @@ NOTEBOOKS = {
         "the 0.628 blend, centred within prompt groups",
         {"model": "pool_glm_prefix_qwen8b_tuned_centred_blend", "assign": False},
     ),
+    # As above with alpha 0.5 in place of 0.25; the same inputs.
+    "submission_pool_glm_prefix_qwen8b_tuned_centred_strong_blend.ipynb": (
+        "the 0.628 blend, centred within prompt groups at alpha 0.5",
+        {"model": "pool_glm_prefix_qwen8b_tuned_centred_strong_blend", "assign": False},
+    ),
     # A probe, not a contender: the LoRA-tuned Qwen alone (0.547 on train.csv), to see whether
     # it holds up on the test prompts. Needs a GPU session, Qwen 3 4B and the output of
     # ntl-train-qwen-lora-pool attached; about 10 minutes.

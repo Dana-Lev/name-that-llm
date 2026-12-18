@@ -83,7 +83,8 @@ fold, saves out-of-fold probabilities to `oof/`, and appends rows to `experiment
 | The two-prefix GLM blend plus the LoRA Qwen 8B (its weight, the DeBERTas' and the GLM weight picked on the other folds; at weight 1 with the rest unchanged: 0.674, better in 4 of 5 folds) | 0.669 | | |
 | The two-prefix GLM blend plus the LoRA Qwen 8B at weight 1, the rest unchanged | 0.674 | | 0.626 |
 | The Qwen 8B LoRA trained 2 more epochs on train.csv (each fold on the other four; lr 5e-5, 1.5e-4 scored 0.583) | 0.586 | | |
-| The 0.626 blend with that 8B in place of the pool-only one, still at weight 1 (better in 3 of 5 folds) | 0.677 | 0.628 |
+| The 0.626 blend with that 8B in place of the pool-only one, still at weight 1 (better in 3 of 5 folds) | 0.677 | | 0.628 |
+| The 0.628 blend centred within prompt groups found by clustering (alpha 0.25; better in 5 of 5 folds) | 0.693 | | 0.638 |
 
 Balanced accuracy, mean of 5 prompt-grouped folds; the standard deviation across folds is 0.01–0.03.
 Random guessing scores 0.056.
@@ -183,7 +184,8 @@ forces nothing: two passages of a group can still get the same model. On `train.
 by clustering, it scores 0.693 against 0.677, better in 5 of 5 folds. The test is not a full grid like
 `train.csv`, so we also kept only 3, 5 or 9 passages of each prompt and clustered those: the gain was
 0.009 to 0.015, and alpha 0.25 was the safest across those sizes (0.5 gains more on large groups and
-less on small ones). It needs the same inputs as the 0.628 blend.
+less on small ones). It needs the same inputs as the 0.628 blend. It scored 0.638 on the public
+board, up from 0.628: about two thirds of the local gain held, much more than balancing kept.
 
 `train_family_specialists.ipynb` trains, for each maker (GPT, Gemini, Claude), a DeBERTa and TF-IDF and
 style models on open-pool passages of that maker's models only (`src/family_experiment.py`). Most of

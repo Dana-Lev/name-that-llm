@@ -266,6 +266,18 @@ def build_pool_glm_prefix_qwen8b_tuned_centred_strong_blend():
     less on small ones."""
     return PromptCentred(build_pool_glm_prefix_qwen8b_tuned_blend, alpha=0.5)
 
+
+def build_pool_glm_prefix_qwen8b_tuned_centred_075_blend():
+    """As the centred blend with alpha 0.75: 0.704 on train.csv against 0.700 at 0.5
+    (0.645 public); with 3 passages per prompt it loses 0.005 to 0.5."""
+    return PromptCentred(build_pool_glm_prefix_qwen8b_tuned_blend, alpha=0.75)
+
+
+def build_pool_glm_prefix_qwen8b_tuned_centred_09_blend():
+    """As the centred blend with alpha 0.9: 0.710 on train.csv, the best on the full
+    grid, but with 3 passages per prompt it loses 0.027 to 0.5."""
+    return PromptCentred(build_pool_glm_prefix_qwen8b_tuned_blend, alpha=0.9)
+
 MODELS = {
     "tfidf_logreg": build_tfidf_logreg,
     "style_logreg": build_style_logreg,
@@ -295,6 +307,8 @@ MODELS = {
     "pool_glm_prefix_qwen8b_tuned_blend": build_pool_glm_prefix_qwen8b_tuned_blend,
     "pool_glm_prefix_qwen8b_tuned_centred_blend": build_pool_glm_prefix_qwen8b_tuned_centred_blend,
     "pool_glm_prefix_qwen8b_tuned_centred_strong_blend": build_pool_glm_prefix_qwen8b_tuned_centred_strong_blend,
+    "pool_glm_prefix_qwen8b_tuned_centred_075_blend": build_pool_glm_prefix_qwen8b_tuned_centred_075_blend,
+    "pool_glm_prefix_qwen8b_tuned_centred_09_blend": build_pool_glm_prefix_qwen8b_tuned_centred_09_blend,
 }
 
 # Kaggle inputs each model needs besides the competition data (see
@@ -345,6 +359,8 @@ INPUTS["pool_glm_prefix_qwen8b_tuned_blend"] = (
 )
 INPUTS["pool_glm_prefix_qwen8b_tuned_centred_blend"] = INPUTS["pool_glm_prefix_qwen8b_tuned_blend"]
 INPUTS["pool_glm_prefix_qwen8b_tuned_centred_strong_blend"] = INPUTS["pool_glm_prefix_qwen8b_tuned_blend"]
+INPUTS["pool_glm_prefix_qwen8b_tuned_centred_075_blend"] = INPUTS["pool_glm_prefix_qwen8b_tuned_blend"]
+INPUTS["pool_glm_prefix_qwen8b_tuned_centred_09_blend"] = INPUTS["pool_glm_prefix_qwen8b_tuned_blend"]
 
 # Models too heavy for a quick test: they fine-tune or run a pretrained
 # network, or train on the open pool. Run them on Kaggle.
@@ -374,4 +390,6 @@ NEURAL = {
     "pool_glm_prefix_qwen8b_tuned_blend",
     "pool_glm_prefix_qwen8b_tuned_centred_blend",
     "pool_glm_prefix_qwen8b_tuned_centred_strong_blend",
+    "pool_glm_prefix_qwen8b_tuned_centred_075_blend",
+    "pool_glm_prefix_qwen8b_tuned_centred_09_blend",
 }

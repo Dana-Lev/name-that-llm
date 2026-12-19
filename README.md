@@ -189,6 +189,9 @@ less on small ones). It needs the same inputs as the 0.628 blend. It scored 0.63
 board, up from 0.628: about two thirds of the local gain held, much more than balancing kept.
 `submission_pool_glm_prefix_qwen8b_tuned_centred_strong_blend.ipynb` is the same with alpha 0.5:
 0.700 on `train.csv` and 0.645 on the public board. It needs the same inputs.
+`..._centred_075_blend.ipynb` and `..._centred_09_blend.ipynb` use alpha 0.75 and 0.9: 0.704 and 0.710
+on `train.csv`. With only 3 passages per prompt, clustered, they lose 0.005 and 0.027 to alpha 0.5, so
+they are bets that the test's prompt groups are large.
 
 `train_family_specialists.ipynb` trains, for each maker (GPT, Gemini, Claude), a DeBERTa and TF-IDF and
 style models on open-pool passages of that maker's models only (`src/family_experiment.py`). Most of

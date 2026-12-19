@@ -86,6 +86,8 @@ fold, saves out-of-fold probabilities to `oof/`, and appends rows to `experiment
 | The 0.626 blend with that 8B in place of the pool-only one, still at weight 1 (better in 3 of 5 folds) | 0.677 | | 0.628 |
 | The 0.628 blend centred within prompt groups found by clustering (alpha 0.25; better in 5 of 5 folds) | 0.693 | | 0.638 |
 | As above with alpha 0.5 | 0.700 | | 0.645 |
+| As above with alpha 0.75 | 0.704 | | 0.644 |
+| As above with alpha 0.9 | 0.710 | | 0.637 |
 
 Balanced accuracy, mean of 5 prompt-grouped folds; the standard deviation across folds is 0.01–0.03.
 Random guessing scores 0.056.
@@ -191,7 +193,9 @@ board, up from 0.628: about two thirds of the local gain held, much more than ba
 0.700 on `train.csv` and 0.645 on the public board. It needs the same inputs.
 `..._centred_075_blend.ipynb` and `..._centred_09_blend.ipynb` use alpha 0.75 and 0.9: 0.704 and 0.710
 on `train.csv`. With only 3 passages per prompt, clustered, they lose 0.005 and 0.027 to alpha 0.5, so
-they are bets that the test's prompt groups are large.
+they were bets that the test's prompt groups are large. The bets lost: 0.644 and 0.637 on the
+public board. The public score peaks between alpha 0.5 and 0.75, like the run with 5 passages per
+prompt, so the test's groups are probably smaller than `train.csv`'s 18.
 
 `train_family_specialists.ipynb` trains, for each maker (GPT, Gemini, Claude), a DeBERTa and TF-IDF and
 style models on open-pool passages of that maker's models only (`src/family_experiment.py`). Most of

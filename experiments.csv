@@ -36,5 +36,5 @@ date,owner,name,git_commit,cv_mean,cv_std,public_lb,notes
 2026-12-17,Dana,pool_glm_prefix_qwen8b_tuned_blend + class_lm,f683486,0.6768,,,"class_lm added to the 0.628 blend (all 18, within lab, top 2-4 candidates; summed or per-token): best 0.6783 on all folds, 0.6742-0.6768 with the weight picked on the other folds; no gain"
 2026-12-17,Dana,pool_glm_prefix_qwen8b_tuned_centred_blend,955ef11,0.6928,0.0199,0.638,"0.628 blend with log-probabilities centred within TF-IDF prompt clusters (alpha 0.25, src/models/centred.py); better in 5/5 folds; with 3/5/9 passages per prompt kept: +0.009 to +0.015"
 2026-12-18,Dana,pool_glm_prefix_qwen8b_tuned_centred_strong_blend,17a1f85,0.7002,,0.645,"the centred blend with alpha 0.5 in place of 0.25 (src/models/centred.py)"
-2026-12-19,Dana,pool_glm_prefix_qwen8b_tuned_centred_075_blend,80a9163,0.7042,,,"the centred blend with alpha 0.75; with 3 passages per prompt, clustered: -0.006 vs alpha 0.5"
-2026-12-19,Dana,pool_glm_prefix_qwen8b_tuned_centred_09_blend,80a9163,0.7102,,,"the centred blend with alpha 0.9; with 3 passages per prompt, clustered: -0.027 vs alpha 0.5"
+2026-12-19,Dana,pool_glm_prefix_qwen8b_tuned_centred_075_blend,80a9163,0.7042,,0.644,"the centred blend with alpha 0.75; with 3 passages per prompt, clustered: -0.006 vs alpha 0.5"
+2026-12-19,Dana,pool_glm_prefix_qwen8b_tuned_centred_09_blend,80a9163,0.7102,,0.637,"the centred blend with alpha 0.9; with 3 passages per prompt, clustered: -0.027 vs alpha 0.5"

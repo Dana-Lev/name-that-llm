@@ -155,9 +155,14 @@ def split_across(encoder, devices, first):
 
 
 def mean_pool(hidden, mask):
-    """Mean of the token vectors over real tokens only; padding has mask 0."""
-    weights = mask.to(hidden.device).unsqueeze(-1).to(hidden.dtype)
-    return (hidden * weights).sum(1) / weights.sum(1)
+    """Mean of the token vectors over real tokens only; padding has mask 0.
+
+    Summed in 32 bits: the outputs of a language model's middle layers hold a
+    few values in the thousands, and their sum over a passage passes the
+    16-bit limit of 65,504 (the first 14B run failed on exactly that).
+    """
+    weights = mask.to(hidden.device).unsqueeze(-1).float()
+    return (hidden.float() * weights).sum(1) / weights.sum(1)
 
 
 def rms_normalise(x, eps=1e-6):

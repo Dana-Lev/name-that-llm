@@ -124,10 +124,17 @@ def build_pool_qwen14b_lora(**kwargs):
     cost about twice the 8B's 18 per passage: train on 3,000 pool passages per
     model (about 54,000) to finish in about 8 hours. time_limit_hours=9.5
     stops it before Kaggle's 12 hours.
+
+    Two runs at the 8B's learning rate, 2e-4, failed at step 335 with a NaN
+    loss, as the warm-up neared that rate: a layer output passed the 16-bit
+    limit. So the layer outputs are kept inside the 16-bit range
+    (clamp_fp16) and the learning rate is halved, as is usual for a larger
+    model.
     """
     from src.features.llm import QWEN_WIDTHS, find_llm
 
-    settings = dict(keep_layers=24, split_after=11, readout_layers=(8, 12, 16, 20, 24), time_limit_hours=9.5)
+    settings = dict(keep_layers=24, split_after=11, readout_layers=(8, 12, 16, 20, 24), time_limit_hours=9.5,
+                    clamp_fp16=True, lr=1e-4)
     settings.update(kwargs)
     settings["pretrained"] = settings.get("pretrained") or find_llm(hidden_size=QWEN_WIDTHS["14b"])
     return build_pool_qwen_lora(**settings)

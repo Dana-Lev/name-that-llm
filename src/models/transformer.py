@@ -154,6 +154,52 @@ def split_across(encoder, devices, first):
     return dispatch_model(encoder, device_map=device_map)
 
 
+FP16_LIMIT = 60000.0  # just under the largest 16-bit number, 65,504
+
+
+def guard_fp16_layers(encoder):
+    """Keep each layer's output inside the 16-bit range, and record its largest value.
+
+    A frozen model run in 16 bits carries a few values in the thousands
+    between layers; training a LoRA on Qwen 3 14B pushed one past 65,504,
+    the output became infinite and the loss NaN (two runs stopped at step
+    335). A hook on every layer replaces infinities with +-60,000 and NaN
+    with 0, the same guard T5 uses in 16 bits. Returns a dict, layer number
+    -> largest absolute output seen, that the hooks keep updating, so the
+    training log can show how close the model runs to the limit.
+    """
+    import torch
+
+    peaks = {}
+
+    def hook_for(number):
+        def hook(module, inputs, output):
+            hidden = output[0] if isinstance(output, tuple) else output
+            if hidden.dtype != torch.float16:
+                return None
+            peak = hidden.detach().abs().amax().float()
+            peaks[number] = torch.maximum(peaks[number], peak.to(peaks[number].device)) if number in peaks else peak
+            fixed = torch.nan_to_num(hidden, nan=0.0, posinf=FP16_LIMIT, neginf=-FP16_LIMIT)
+            fixed = fixed.clamp(-FP16_LIMIT, FP16_LIMIT)
+            return (fixed, *output[1:]) if isinstance(output, tuple) else fixed
+
+        return hook
+
+    for number, layer in enumerate(encoder.layers, start=1):
+        layer.register_forward_hook(hook_for(number))
+    return peaks
+
+
+def report_peaks(peaks):
+    """'largest layer output 41,234 (layer 3)', and start counting afresh."""
+    if not peaks:
+        return ""
+    values = {number: peak.item() for number, peak in peaks.items()}
+    peaks.clear()
+    top = max(values, key=lambda number: values[number])
+    return f"; largest layer output {values[top]:,.0f} (layer {top})"
+
+
 def mean_pool(hidden, mask):
     """Mean of the token vectors over real tokens only; padding has mask 0.
 
@@ -211,6 +257,7 @@ class FineTunedEncoder:
         start_from=None,
         readout_layers=None,
         split_after=None,
+        clamp_fp16=False,
     ):
         """fast=True is for large training sets on a GPU: 16-bit arithmetic
         and batches of passages of similar length. progress_every=N prints
@@ -231,7 +278,9 @@ class FineTunedEncoder:
         and joined, instead of from the last layer only.
         split_after=k spreads a LoRA model over two GPUs, its first k layers
         on the first (see split_across), when two are available; it also loads
-        only the first keep_layers layers from disk."""
+        only the first keep_layers layers from disk.
+        clamp_fp16=True keeps a 16-bit LoRA model's layer outputs inside the
+        16-bit range (see guard_fp16_layers) and logs the largest one."""
         self.pretrained = pretrained
         self.epochs = epochs
         self.lr = lr
@@ -252,6 +301,8 @@ class FineTunedEncoder:
         self.start_from = start_from
         self.readout_layers = list(readout_layers) if readout_layers else None
         self.split_after = split_after
+        self.clamp_fp16 = clamp_fp16
+        self.peaks_ = {}
 
     def _devices(self):
         """[first, last] devices of a model split over two GPUs, else [the one device]."""
@@ -312,6 +363,8 @@ class FineTunedEncoder:
                 print(f"split over {devices}: layers 1-{self.split_after} on the first", flush=True)
         else:
             self.encoder_ = encoder.to(self.device_)
+        if self.clamp_fp16:
+            self.peaks_ = guard_fp16_layers(self.encoder_)
 
     def _autocast(self):
         import contextlib
@@ -432,6 +485,11 @@ class FineTunedEncoder:
                 )
                 # 16-bit overflow in the frozen model gives a NaN loss: fail early, not 8 hours later.
                 bad_in_a_row = 0 if torch.isfinite(loss) else bad_in_a_row + 1
+                if bad_in_a_row == 1:  # what the model looked like when it first went wrong
+                    broken = sum(int(not torch.isfinite(p).all()) for p in parameters)
+                    print(f"step {step}: loss not finite; learning rate {schedule.get_last_lr()[0]:.2e}, "
+                          f"loss scale {scaler.get_scale():.0f}, {broken} weight tensors not finite"
+                          f"{report_peaks(self.peaks_)}", flush=True)  # fmt: skip
                 if bad_in_a_row >= 20:
                     raise FloatingPointError(f"the loss was not finite for 20 steps in a row (step {step})")
                 scaler.scale(loss).backward()
@@ -450,7 +508,8 @@ class FineTunedEncoder:
                 if self.progress_every and step % self.progress_every == 0:
                     left = elapsed / step * (steps - step)
                     print(f"step {step}/{steps} (epoch {epoch + 1}): loss {np.mean(recent):.3f}, "
-                          f"{elapsed / 60:.0f} min so far, about {left / 60:.0f} min left", flush=True)  # fmt: skip
+                          f"{elapsed / 60:.0f} min so far, about {left / 60:.0f} min left"
+                          f"{report_peaks(self.peaks_)}", flush=True)  # fmt: skip
                     recent = []
                 if self.time_limit_hours and elapsed > self.time_limit_hours * 3600:
                     print(f"time limit of {self.time_limit_hours} h reached at step {step}/{steps}: "
@@ -494,7 +553,8 @@ class FineTunedEncoder:
         settings = {"classes": self.classes_.tolist(), "batch_size": self.batch_size,
                     "max_length": self.max_length, "fast": self.fast, "lora_rank": self.lora_rank,
                     "lora_alpha": self.lora_alpha, "keep_layers": self.keep_layers,
-                    "readout_layers": self.readout_layers, "split_after": self.split_after}  # fmt: skip
+                    "readout_layers": self.readout_layers, "split_after": self.split_after,
+                    "clamp_fp16": self.clamp_fp16}  # fmt: skip
         if self.lora_rank:  # which base model to load again, when two sizes are attached
             settings["base_hidden_size"] = self.encoder_.config.hidden_size
         (folder / MARKER_FILE).write_text(json.dumps(settings))
@@ -547,7 +607,7 @@ def load_encoder(folder, base=None):
         str(folder), batch_size=settings["batch_size"], max_length=settings["max_length"],
         fast=settings["fast"], lora_rank=lora_rank, lora_alpha=settings.get("lora_alpha", 32),
         keep_layers=settings.get("keep_layers"), readout_layers=settings.get("readout_layers"),
-        split_after=settings.get("split_after"),
+        split_after=settings.get("split_after"), clamp_fp16=settings.get("clamp_fp16", False),
     )  # fmt: skip
     model.classes_ = np.array(settings["classes"])
     model.device_ = pick_device()

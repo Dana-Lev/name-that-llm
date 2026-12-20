@@ -27,7 +27,7 @@ _loaded = {}  # source -> (tokenizer, model, device), so the model loads once
 
 # Hidden size of each Qwen 3 we attach, so find_llm can tell them apart when
 # both are inputs. The features below always come from the 4B.
-QWEN_WIDTHS = {"4b": 2560, "8b": 4096}
+QWEN_WIDTHS = {"4b": 2560, "8b": 4096, "14b": 5120}
 
 
 def find_llm(root="/kaggle/input", hidden_size=None):

@@ -239,6 +239,17 @@ EXPERIMENTS = {
         'from src.pool_encoder import build_pool_qwen8b_lora, main\n\n'
         'main(name="qwen8b_lora_pool", build=build_pool_qwen8b_lora)',
     ),
+    # Needs GPU T4 x2 (the model is split over both), Qwen 3 14B (Models: qwen-lm/qwen-3,
+    # transformers 14b) and the open pool attached. About 8 hours; stops at 9.5 and still saves.
+    "train_qwen14b_lora_pool.ipynb": (
+        "Qwen 3 14B fine-tuned with LoRA on the public open pool, read from 5 layers",
+        "then fine-tune the first 24 layers of Qwen 3 14B with LoRA on up to 3,000 open-pool "
+        "passages per model (about 54,000), reading each passage from layers 8, 12, 16, 20 "
+        "and 24, save the LoRA weights, and score it on `train.csv`. This trains a model for "
+        "later submissions: do not submit it.",
+        'from src.pool_encoder import build_pool_qwen14b_lora, main\n\n'
+        'main(name="qwen14b_lora_pool", build=build_pool_qwen14b_lora, per_label=3000)',
+    ),
     # Needs a GPU session, Qwen 3 8B and the output of ntl-train-qwen8b-lora-pool attached.
     # About 4 hours.
     "train_qwen8b_lora_tuned.ipynb": (

@@ -144,7 +144,15 @@ does the same with the first 18 of Qwen 3 8B's 36 layers, on the same passages, 
 compare directly; each layer is about 1.9 times the work, so about 7 hours. `train_qwen8b_lora_tuned.ipynb`
 (`src/train_finetune.py`) trains that 8B model further on `train.csv`, which no pool model has seen:
 for each fold on the other four, scoring the held-out fold so the result compares with the model as it
-was, at two learning rates, then on all of `train.csv` with the better one; it took 3.8 hours. `train_deberta_pool_large.ipynb`
+was, at two learning rates, then on all of `train.csv` with the better one; it took 3.8 hours.
+`train_qwen14b_lora_pool.ipynb` trains a LoRA on the first 24 of Qwen 3 14B's 40 layers. Those layers
+weigh about 17 GB in 16 bits, more than one T4 holds, so the model is split over both T4s (the first 11
+layers on one, the other 13 on the second). It reads each passage from the outputs of layers 8, 12, 16,
+20 and 24, each averaged over the passage and scaled to the same size, instead of from the last layer
+only; reading several layers is an idea of the public notebook
+[areebbb/0-735-the-model-lineup](https://www.kaggle.com/code/areebbb/0-735-the-model-lineup), and the
+code is ours. Each of its layers costs about 1.5 times an 8B layer, so it trains on 3,000 pool passages
+per model (about 54,000) to finish in about 8 hours. `train_deberta_pool_large.ipynb`
 fine-tunes DeBERTa-v3-large, about 3 times the base model's size, on up to 8,000 pool passages per
 model for 2 epochs with the per-model loss weight; it needs internet on, since it downloads the
 weights, and recomputes activations in the backward pass so the model fits on one T4. A submission notebook loads

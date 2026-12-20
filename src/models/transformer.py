@@ -138,6 +138,39 @@ def keep_first_layers(model, n):
         model.config.layer_types = model.config.layer_types[:n]
 
 
+def split_across(encoder, devices, first):
+    """Spread a Qwen 3 encoder over two devices: the embedding and the first
+    `first` layers on devices[0], the other layers and the final norm on devices[1].
+
+    For a model too large for one 15 GB T4 (Qwen 3 14B). accelerate adds hooks
+    that move each layer's inputs to its device, so the layers run one after
+    the other: this saves memory, not time.
+    """
+    from accelerate import dispatch_model
+
+    device_map = {"embed_tokens": devices[0], "rotary_emb": devices[0], "norm": devices[1]}
+    for i in range(len(encoder.layers)):
+        device_map[f"layers.{i}"] = devices[0] if i < first else devices[1]
+    return dispatch_model(encoder, device_map=device_map)
+
+
+def mean_pool(hidden, mask):
+    """Mean of the token vectors over real tokens only; padding has mask 0."""
+    weights = mask.to(hidden.device).unsqueeze(-1).to(hidden.dtype)
+    return (hidden * weights).sum(1) / weights.sum(1)
+
+
+def rms_normalise(x, eps=1e-6):
+    """Scale each row to root-mean-square 1, in 32 bits.
+
+    Layers of a language model differ in scale by orders of magnitude, so the
+    vectors read from several layers are put on one scale before they are
+    joined.
+    """
+    x = x.float()
+    return x / (x.pow(2).mean(-1, keepdim=True) + eps).sqrt()
+
+
 def pick_device():
     import torch
 
@@ -171,6 +204,8 @@ class FineTunedEncoder:
         keep_layers=None,
         gradient_checkpointing=False,
         start_from=None,
+        readout_layers=None,
+        split_after=None,
     ):
         """fast=True is for large training sets on a GPU: 16-bit arithmetic
         and batches of passages of similar length. progress_every=N prints
@@ -184,7 +219,14 @@ class FineTunedEncoder:
         keep_layers=n keeps only its first n layers. gradient_checkpointing
         recomputes activations in the backward pass to save GPU memory.
         start_from=folder continues training a model saved with .save()
-        (same classes and settings) instead of starting a new head."""
+        (same classes and settings) instead of starting a new head.
+        readout_layers=(k1, k2, ...) reads the passage from the outputs of
+        those layers (1 = the first; with keep_layers=n, n is the last, after
+        the final norm), each averaged over the passage and scaled to one size,
+        and joined, instead of from the last layer only.
+        split_after=k spreads a LoRA model over two GPUs, its first k layers
+        on the first (see split_across), when two are available; it also loads
+        only the first keep_layers layers from disk."""
         self.pretrained = pretrained
         self.epochs = epochs
         self.lr = lr
@@ -203,6 +245,19 @@ class FineTunedEncoder:
         self.keep_layers = keep_layers
         self.gradient_checkpointing = gradient_checkpointing
         self.start_from = start_from
+        self.readout_layers = list(readout_layers) if readout_layers else None
+        self.split_after = split_after
+
+    def _devices(self):
+        """[first, last] devices of a model split over two GPUs, else [the one device]."""
+        import torch
+
+        if self.split_after and self.device_ == "cuda" and torch.cuda.device_count() >= 2:
+            return ["cuda:0", "cuda:1"]
+        return [self.device_]
+
+    def _head_width(self):
+        return self.encoder_.config.hidden_size * len(self.readout_layers or [None])
 
     def _load_network(self, source):
         """Tokenizer and encoder from `source`, on self.device_."""
@@ -213,6 +268,7 @@ class FineTunedEncoder:
         if self.tokenizer_.pad_token is None:
             self.tokenizer_.pad_token = self.tokenizer_.eos_token
         self.tokenizer_.padding_side = "right"  # mean pooling uses the mask, so either side works
+        self.head_device_ = self.device_
         if not self.lora_rank:
             # .float(): the published DeBERTa-v3 weights are stored in 16-bit
             # precision, and training all of them in 16 bits turns the loss into NaN.
@@ -221,10 +277,20 @@ class FineTunedEncoder:
                 self.encoder_.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
             return
         dtype = torch.float16 if self.device_ == "cuda" else torch.float32
+        extra = {}
+        if self.split_after and self.keep_layers:
+            # Read only the layers kept: all 40 layers of Qwen 3 14B do not fit in memory.
+            from transformers import AutoConfig
+
+            config = AutoConfig.from_pretrained(source)
+            config.num_hidden_layers = self.keep_layers
+            if getattr(config, "layer_types", None):
+                config.layer_types = config.layer_types[: self.keep_layers]
+            extra["config"] = config
         try:  # the argument was renamed from torch_dtype to dtype in newer transformers
-            encoder = AutoModel.from_pretrained(source, dtype=dtype)
+            encoder = AutoModel.from_pretrained(source, dtype=dtype, **extra)
         except TypeError:
-            encoder = AutoModel.from_pretrained(source, torch_dtype=dtype)
+            encoder = AutoModel.from_pretrained(source, torch_dtype=dtype, **extra)
         if self.keep_layers:
             keep_first_layers(encoder, self.keep_layers)
         trainable = add_lora(encoder, self.lora_rank, self.lora_alpha)
@@ -233,7 +299,14 @@ class FineTunedEncoder:
         if self.verbose:
             total = sum(p.numel() for p in encoder.parameters())
             print(f"LoRA: training {trainable:,} of {total:,} weights", flush=True)
-        self.encoder_ = encoder.to(self.device_)
+        devices = self._devices()
+        if len(devices) > 1:
+            self.encoder_ = split_across(encoder, devices, self.split_after)
+            self.head_device_ = devices[-1]
+            if self.verbose:
+                print(f"split over {devices}: layers 1-{self.split_after} on the first", flush=True)
+        else:
+            self.encoder_ = encoder.to(self.device_)
 
     def _autocast(self):
         import contextlib
@@ -281,10 +354,16 @@ class FineTunedEncoder:
             )
 
     def _logits(self, ids, mask):
-        hidden = self.encoder_(input_ids=ids, attention_mask=mask).last_hidden_state
-        weights = mask.unsqueeze(-1).float()
-        # Mean over real tokens only; padding has mask 0.
-        pooled = (hidden * weights).sum(1) / weights.sum(1)
+        import torch
+
+        if self.readout_layers:
+            states = self.encoder_(input_ids=ids, attention_mask=mask, output_hidden_states=True).hidden_states
+            pooled = torch.cat(
+                [rms_normalise(mean_pool(states[k], mask)).to(self.head_device_) for k in self.readout_layers], dim=-1
+            )
+        else:
+            hidden = self.encoder_(input_ids=ids, attention_mask=mask).last_hidden_state
+            pooled = mean_pool(hidden, mask).to(self.head_device_)
         return self.head_(self.dropout_(pooled))
 
     def fit(self, texts, y):
@@ -305,7 +384,7 @@ class FineTunedEncoder:
         else:
             self._load_network(find_pretrained(self.pretrained))
         self.dropout_ = nn.Dropout(0.1)
-        self.head_ = nn.Linear(self.encoder_.config.hidden_size, len(self.classes_)).to(self.device_)
+        self.head_ = nn.Linear(self._head_width(), len(self.classes_)).to(self.head_device_)
         if self.start_from:
             self._load_saved_weights(Path(self.start_from))
 
@@ -330,7 +409,7 @@ class FineTunedEncoder:
             counts = np.bincount(targets, minlength=len(self.classes_))
             # Mean weight 1 over the passages, so the learning rate means the same.
             class_weights = torch.tensor(len(targets) / (len(counts) * counts), dtype=torch.float32)
-            class_weights = class_weights.to(self.device_)
+            class_weights = class_weights.to(self.head_device_)
 
         started = time.time()
         step = 0
@@ -340,7 +419,7 @@ class FineTunedEncoder:
             self.dropout_.train()
             total, seen, recent = 0.0, 0, []
             for rows, ids, mask in self._batches(texts, self._training_order(texts, rng)):
-                target = torch.tensor(targets[rows]).to(self.device_)
+                target = torch.tensor(targets[rows]).to(self.head_device_)
                 with self._autocast():
                     logits = self._logits(ids, mask)
                 loss = nn.functional.cross_entropy(
@@ -383,7 +462,7 @@ class FineTunedEncoder:
         settings = json.loads((folder / MARKER_FILE).read_text())
         if settings["classes"] != self.classes_.tolist():
             raise ValueError(f"{folder} knows classes {settings['classes']}, not {self.classes_.tolist()}")
-        for key in ("lora_rank", "keep_layers"):
+        for key in ("lora_rank", "keep_layers", "readout_layers"):
             if settings.get(key) != getattr(self, key):
                 raise ValueError(f"{folder} was saved with {key}={settings.get(key)}, not {getattr(self, key)}")
         if self.lora_rank:
@@ -409,7 +488,8 @@ class FineTunedEncoder:
         torch.save(self.head_.state_dict(), folder / HEAD_FILE)
         settings = {"classes": self.classes_.tolist(), "batch_size": self.batch_size,
                     "max_length": self.max_length, "fast": self.fast, "lora_rank": self.lora_rank,
-                    "lora_alpha": self.lora_alpha, "keep_layers": self.keep_layers}  # fmt: skip
+                    "lora_alpha": self.lora_alpha, "keep_layers": self.keep_layers,
+                    "readout_layers": self.readout_layers, "split_after": self.split_after}  # fmt: skip
         if self.lora_rank:  # which base model to load again, when two sizes are attached
             settings["base_hidden_size"] = self.encoder_.config.hidden_size
         (folder / MARKER_FILE).write_text(json.dumps(settings))
@@ -461,7 +541,8 @@ def load_encoder(folder, base=None):
     model = FineTunedEncoder(
         str(folder), batch_size=settings["batch_size"], max_length=settings["max_length"],
         fast=settings["fast"], lora_rank=lora_rank, lora_alpha=settings.get("lora_alpha", 32),
-        keep_layers=settings.get("keep_layers"),
+        keep_layers=settings.get("keep_layers"), readout_layers=settings.get("readout_layers"),
+        split_after=settings.get("split_after"),
     )  # fmt: skip
     model.classes_ = np.array(settings["classes"])
     model.device_ = pick_device()
@@ -476,9 +557,9 @@ def load_encoder(folder, base=None):
     else:
         model._load_network(folder)
     model.dropout_ = nn.Dropout(0.1)
-    model.head_ = nn.Linear(model.encoder_.config.hidden_size, len(model.classes_))
+    model.head_ = nn.Linear(model._head_width(), len(model.classes_))
     model.head_.load_state_dict(torch.load(folder / HEAD_FILE, map_location="cpu"))
-    model.head_.to(model.device_)
+    model.head_.to(model.head_device_)
     return model
 
 

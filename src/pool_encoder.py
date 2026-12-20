@@ -110,6 +110,29 @@ def build_pool_qwen8b_lora(**kwargs):
     return build_pool_qwen_lora(**settings)
 
 
+def build_pool_qwen14b_lora(**kwargs):
+    """Qwen 3 14B, first 24 of its 40 layers, read from 5 of them; otherwise as build_pool_qwen_lora.
+
+    The 24 layers weigh about 17 GB in 16 bits, more than one T4 holds, so the
+    model is split over both T4s (split_after=11: the embedding and 11 layers
+    on the first, 13 on the second). The passage is read from the outputs of
+    layers 8, 12, 16, 20 and 24, not only the last: for naming the model,
+    early layers carried more signal than late ones (src/features/llm.py).
+    Reading several layers is an idea of the public notebook
+    https://www.kaggle.com/code/areebbb/0-735-the-model-lineup; this code is ours.
+    Each 14B layer is about 1.5 times the work of an 8B layer, so 24 of them
+    cost about twice the 8B's 18 per passage: train on 3,000 pool passages per
+    model (about 54,000) to finish in about 8 hours. time_limit_hours=9.5
+    stops it before Kaggle's 12 hours.
+    """
+    from src.features.llm import QWEN_WIDTHS, find_llm
+
+    settings = dict(keep_layers=24, split_after=11, readout_layers=(8, 12, 16, 20, 24), time_limit_hours=9.5)
+    settings.update(kwargs)
+    settings["pretrained"] = settings.get("pretrained") or find_llm(hidden_size=QWEN_WIDTHS["14b"])
+    return build_pool_qwen_lora(**settings)
+
+
 def main(out_dir=".", per_label=PER_LABEL, matched=True, name="deberta_pool", build=None, **encoder_settings):
     out_dir = Path(out_dir)
     df = load_train(find_data_dir())

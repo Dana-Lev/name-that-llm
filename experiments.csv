@@ -38,3 +38,6 @@ date,owner,name,git_commit,cv_mean,cv_std,public_lb,notes
 2026-12-18,Dana,pool_glm_prefix_qwen8b_tuned_centred_strong_blend,17a1f85,0.7002,,0.645,"the centred blend with alpha 0.5 in place of 0.25 (src/models/centred.py)"
 2026-12-19,Dana,pool_glm_prefix_qwen8b_tuned_centred_075_blend,80a9163,0.7042,,0.644,"the centred blend with alpha 0.75; with 3 passages per prompt, clustered: -0.006 vs alpha 0.5"
 2026-12-19,Dana,pool_glm_prefix_qwen8b_tuned_centred_09_blend,80a9163,0.7102,,0.637,"the centred blend with alpha 0.9; with 3 passages per prompt, clustered: -0.027 vs alpha 0.5"
+2026-12-22,Dana,qwen14b_lora_pool,048041e,0.5701,0.0117,,"LoRA Qwen 3 14B (first 24 of 40 layers, read from layers 8/12/16/20/24, split over two T4s) trained on 54000 pool passages in 525 min at lr 1e-4; scored on all of train.csv; first two runs at lr 2e-4 stopped at step 335 with a NaN loss (16-bit overflow in layer 7); outputs now clamped to the 16-bit range"
+2026-12-22,Dana,pool_glm_prefix_qwen8b_tuned_qwen14b_blend,d0c4477,0.6831,,,"the 0.628 blend with qwen14b_lora_pool added at weight 1; names the same model as the tuned 8B on 66% of passages"
+2026-12-22,Dana,pool_glm_prefix_qwen8b_tuned_qwen14b_centred_blend,d0c4477,0.7139,,,"the above centred at alpha 0.5; better in 5/5 folds than 0.7002 without the 14B; 14B weights 0.25-1.5 all gain; picked on the other folds 0.7150"

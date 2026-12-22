@@ -88,6 +88,8 @@ fold, saves out-of-fold probabilities to `oof/`, and appends rows to `experiment
 | As above with alpha 0.5 | 0.700 | | 0.645 |
 | As above with alpha 0.75 | 0.704 | | 0.644 |
 | As above with alpha 0.9 | 0.710 | | 0.637 |
+| Qwen 3 14B, first 24 layers read from 5 of them, LoRA-tuned on the open pool only (scored on all of train.csv) | 0.570 | | |
+| The alpha 0.5 centred blend plus the LoRA Qwen 3 14B at weight 1 (better in 5 of 5 folds) | 0.714 | | |
 
 Balanced accuracy, mean of 5 prompt-grouped folds; the standard deviation across folds is 0.01–0.03.
 Random guessing scores 0.056.
@@ -152,7 +154,14 @@ layers on one, the other 13 on the second). It reads each passage from the outpu
 only; reading several layers is an idea of the public notebook
 [areebbb/0-735-the-model-lineup](https://www.kaggle.com/code/areebbb/0-735-the-model-lineup), and the
 code is ours. Each of its layers costs about 1.5 times an 8B layer, so it trains on 3,000 pool passages
-per model (about 54,000) to finish in about 8 hours. `train_deberta_pool_large.ipynb`
+per model (about 54,000); it took 8.8 hours. The first two runs, at the 8B's learning rate of 2e-4,
+stopped at step 335 with a NaN loss: in 16 bits, one layer's output passed the largest representable
+number, 65,504. The third run halved the rate and keeps every layer's output inside the 16-bit range
+(`guard_fp16_layers`, the same guard T5 uses); its log shows layer 7 reaching that limit again and
+again from step 700 on, so the guard was needed. Alone it scores 0.570 on `train.csv`, about the
+same as the 8B trained on the pool (0.567), but the two name the same model for only 66% of passages.
+`submission_pool_glm_prefix_qwen8b_tuned_qwen14b_centred_blend.ipynb` adds it at weight 1 to the
+alpha 0.5 centred blend: 0.714 on `train.csv` against 0.700, better in all 5 folds. `train_deberta_pool_large.ipynb`
 fine-tunes DeBERTa-v3-large, about 3 times the base model's size, on up to 8,000 pool passages per
 model for 2 epochs with the per-model loss weight; it needs internet on, since it downloads the
 weights, and recomputes activations in the backward pass so the model fits on one T4. A submission notebook loads

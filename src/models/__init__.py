@@ -278,6 +278,44 @@ def build_pool_glm_prefix_qwen8b_tuned_centred_09_blend():
     grid, but with 3 passages per prompt it loses 0.027 to 0.5."""
     return PromptCentred(build_pool_glm_prefix_qwen8b_tuned_blend, alpha=0.9)
 
+
+def load_qwen14b_lora_pool():
+    """Qwen 3 14B, first 24 of 40 layers, read from 5 of them, LoRA-tuned on
+    54,000 pool passages (train_qwen14b_lora_pool.ipynb): 0.570 on train.csv,
+    about the pool-only 8B's 0.567, but it names the same model as the tuned
+    8B on only 66% of passages. Loads on top of the attached Qwen 3 14B,
+    split over two GPUs."""
+    return SavedEncoder("qwen14b_lora_pool")
+
+
+def build_pool_qwen8b_14b_large_blend():
+    """build_pool_qwen8b_large_blend with the tuned 8B, plus the 14B, both at weight 1."""
+    return LogProbBlend(
+        [
+            (build_pool_tfidf_logreg, 1.0),
+            (build_style_logreg, 0.5),
+            (load_deberta_pool_large, 1.0),
+            (load_deberta_pool_big, 0.5),
+            (build_llm_logreg, 0.5),
+            (load_qwen8b_lora_tuned, 1.0),
+            (load_qwen14b_lora_pool, 1.0),
+        ]
+    )
+
+
+def build_pool_glm_prefix_qwen8b_tuned_qwen14b_blend():
+    """The 0.628 blend with the 14B added at weight 1, the rest unchanged:
+    0.683 on train.csv against 0.677. Needs the 0.628 blend's inputs plus
+    Qwen 3 14B and the output of ntl-train-qwen14b-lora-pool."""
+    return TwoPrefixGLMBlend(build_pool_qwen8b_14b_large_blend)
+
+
+def build_pool_glm_prefix_qwen8b_tuned_qwen14b_centred_blend():
+    """As above, centred within prompt groups at alpha 0.5 (the 0.645 setting):
+    0.714 on train.csv against 0.700 without the 14B, better in 5 of 5 folds.
+    Weights 0.25 to 1.5 all gain 0.006 to 0.015; picked on the other folds, 0.715."""
+    return PromptCentred(build_pool_glm_prefix_qwen8b_tuned_qwen14b_blend, alpha=0.5)
+
 MODELS = {
     "tfidf_logreg": build_tfidf_logreg,
     "style_logreg": build_style_logreg,
@@ -309,6 +347,9 @@ MODELS = {
     "pool_glm_prefix_qwen8b_tuned_centred_strong_blend": build_pool_glm_prefix_qwen8b_tuned_centred_strong_blend,
     "pool_glm_prefix_qwen8b_tuned_centred_075_blend": build_pool_glm_prefix_qwen8b_tuned_centred_075_blend,
     "pool_glm_prefix_qwen8b_tuned_centred_09_blend": build_pool_glm_prefix_qwen8b_tuned_centred_09_blend,
+    "qwen14b_lora_pool": load_qwen14b_lora_pool,
+    "pool_glm_prefix_qwen8b_tuned_qwen14b_blend": build_pool_glm_prefix_qwen8b_tuned_qwen14b_blend,
+    "pool_glm_prefix_qwen8b_tuned_qwen14b_centred_blend": build_pool_glm_prefix_qwen8b_tuned_qwen14b_centred_blend,
 }
 
 # Kaggle inputs each model needs besides the competition data (see
@@ -361,6 +402,11 @@ INPUTS["pool_glm_prefix_qwen8b_tuned_centred_blend"] = INPUTS["pool_glm_prefix_q
 INPUTS["pool_glm_prefix_qwen8b_tuned_centred_strong_blend"] = INPUTS["pool_glm_prefix_qwen8b_tuned_blend"]
 INPUTS["pool_glm_prefix_qwen8b_tuned_centred_075_blend"] = INPUTS["pool_glm_prefix_qwen8b_tuned_blend"]
 INPUTS["pool_glm_prefix_qwen8b_tuned_centred_09_blend"] = INPUTS["pool_glm_prefix_qwen8b_tuned_blend"]
+INPUTS["qwen14b_lora_pool"] = ("llm:14b", "encoder:qwen14b_lora_pool")
+INPUTS["pool_glm_prefix_qwen8b_tuned_qwen14b_blend"] = (
+    *INPUTS["pool_glm_prefix_qwen8b_tuned_blend"], "llm:14b", "encoder:qwen14b_lora_pool",
+)
+INPUTS["pool_glm_prefix_qwen8b_tuned_qwen14b_centred_blend"] = INPUTS["pool_glm_prefix_qwen8b_tuned_qwen14b_blend"]
 
 # Models too heavy for a quick test: they fine-tune or run a pretrained
 # network, or train on the open pool. Run them on Kaggle.
@@ -392,4 +438,7 @@ NEURAL = {
     "pool_glm_prefix_qwen8b_tuned_centred_strong_blend",
     "pool_glm_prefix_qwen8b_tuned_centred_075_blend",
     "pool_glm_prefix_qwen8b_tuned_centred_09_blend",
+    "qwen14b_lora_pool",
+    "pool_glm_prefix_qwen8b_tuned_qwen14b_blend",
+    "pool_glm_prefix_qwen8b_tuned_qwen14b_centred_blend",
 }

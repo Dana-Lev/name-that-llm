@@ -52,13 +52,34 @@ def find_inputs(model):
         print(f"input {need}: {path}", flush=True)
 
 
-def make_submission(model="tfidf_logreg", assign=False, data_dir=None, out="submission.parquet"):
+def write_submission(submission, test, out):
+    check_submission(submission, test)
+    submission.to_parquet(out, index=False)
+
+
+def make_submission(
+    model="tfidf_logreg", assign=False, data_dir=None, out="submission.parquet", quick_below=0
+):
     """With assign=True, group the test passages by prompt and let no model
-    repeat inside a group (see src/prompts.py)."""
+    repeat inside a group (see src/prompts.py).
+
+    With quick_below=N, a test.csv of fewer than N passages gets a placeholder
+    file right after the inputs are checked. Kaggle's saved run sees only the
+    3 sample passages and its file is never scored; the scoring rerun swaps in
+    the hidden test set (about 4,000 passages), which runs the full model. This
+    saves about 5 GPU hours a submission, but a bug past the input check then
+    shows up only as a failed scoring run.
+    """
     data_dir = find_data_dir() if data_dir is None else data_dir
     train, test = load_train(data_dir), load_test(data_dir)
     print(f"train.csv: {len(train)} passages; test.csv: {len(test)} passages", flush=True)
     find_inputs(model)
+    if len(test) < quick_below:
+        submission = pd.DataFrame({"id": test["id"], "model": LABELS[0]})
+        write_submission(submission, test, out)
+        print(f"{len(test)} passages is the sample test set: wrote a placeholder to {out}; "
+              "the scoring rerun on the hidden test set fits the model")
+        return submission
 
     fitted = MODELS[model]().fit(train["text"], train["label"])
     # Columns of predict_proba follow fitted.classes_, which are label ids.
@@ -72,8 +93,7 @@ def make_submission(model="tfidf_logreg", assign=False, data_dir=None, out="subm
     predicted = fitted.classes_[columns]
 
     submission = pd.DataFrame({"id": test["id"], "model": [LABELS[i] for i in predicted]})
-    check_submission(submission, test)
-    submission.to_parquet(out, index=False)
+    write_submission(submission, test, out)
     print(f"trained on {len(train)} passages, wrote {len(submission)} predictions to {out}")
     return submission
 

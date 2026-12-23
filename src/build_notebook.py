@@ -330,7 +330,9 @@ SUBMISSION = "then fit on `train.csv` and write `submission.parquet`."
 
 RUN = """from src.predict import make_submission
 
-submission = make_submission(model={model!r}, assign={assign!r})
+# Under 100 test passages (Kaggle's 3-passage sample) only the inputs are checked
+# and a placeholder is written; the scoring rerun on the hidden test set runs it all.
+submission = make_submission(model={model!r}, assign={assign!r}, quick_below=100)
 submission["model"].value_counts()"""
 
 

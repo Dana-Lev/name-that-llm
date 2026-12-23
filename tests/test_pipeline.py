@@ -99,6 +99,16 @@ def test_make_submission(tmp_path):
     assert (submission["model"].to_numpy() == train.tail(18)["model"].to_numpy()).mean() > 0.9
 
 
+def test_quick_submission_skips_the_model(tmp_path):
+    from src.predict import make_submission
+
+    _, test = write_synthetic_data(tmp_path)
+    out = tmp_path / "s.parquet"
+    submission = make_submission("tfidf_logreg", data_dir=tmp_path, out=out, quick_below=100)
+    assert list(pd.read_parquet(out)["id"]) == list(test["id"])
+    assert set(submission["model"]) <= set(LABELS)
+
+
 def test_make_submission_with_assignment(tmp_path):
     from src.predict import make_submission
 

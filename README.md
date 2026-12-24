@@ -245,6 +245,23 @@ blend gets right. Added to the 0.628 blend in every way tried (over all 18 model
 the blend's top 2-4 candidates; summed or per-token log-likelihood) the best weight reaches 0.678
 against 0.677, and with the weight picked on the other four folds 0.674-0.677: no gain.
 
+`experiment_kimi_reasoning.ipynb` (`src/kimi_experiment.py`) asks why kimi-k3 is our weakest model
+(recall 0.39 in the 0.645 blend, mostly taken for gpt-5.5). The open pool records how each passage was
+generated, and its author found that a classifier trained on `train.csv` recognises pool kimi-k3
+passages far more often when they were generated with reasoning "high" (see Credits). The notebook
+trains TF-IDF and style on 2,500 pool passages per model three times; the other 17 models' passages
+are the same each time and only the kimi-k3 passages change. CPU, the open pool attached; 74 minutes.
+
+| kimi-k3 passages used | TF-IDF, all 18 | TF-IDF, kimi-k3 recall | Style, kimi-k3 recall |
+|---|---|---|---|
+| Any (as all our pool models were trained) | 0.450 | 0.267 | 0.153 |
+| Reasoning "high" only (3,663 in the pool) | 0.461 | 0.387 | 0.327 |
+| "high", "default" or unknown | 0.454 | 0.327 | 0.167 |
+
+With reasoning "high" only, 18 more of the 150 real kimi-k3 passages are found by TF-IDF and 26 more
+by the style model, and kimi-k3's precision rises too (0.354 to 0.457 for TF-IDF). The pool's 6,993
+passages generated with reasoning "low" were not tested on their own.
+
 `python -m src.predict --model tfidf_style_blend --assign` does the
 same locally.
 
@@ -265,6 +282,10 @@ same locally.
   [jinghengwu/ntl-glm53-iq3xxs-segs-a](https://www.kaggle.com/datasets/jinghengwu/ntl-glm53-iq3xxs-segs-a) and
   [jinghengwu/ntl-glm53-iq3xxs-segs-b](https://www.kaggle.com/datasets/jinghengwu/ntl-glm53-iq3xxs-segs-b).
   Our runs up to 2026-11-29 used jamesliebel's byte-identical mirrors of them, whose files were withdrawn on 2026-11-29.
+- kimi-k3 and reasoning: Carrot Production's post
+  [Open Pool v14](https://www.kaggle.com/competitions/name-that-llm/discussion/752766) found that pool
+  kimi-k3 passages generated with reasoning "high" look most like the real ones, and asked for a test
+  by training; `src/kimi_experiment.py` is that test.
 - Prompt centring: the idea of a prompt-centred view of the scores comes from the public notebook
   [areebbb/0-735-the-model-lineup](https://www.kaggle.com/code/areebbb/0-735-the-model-lineup); our
   grouping (`src/prompts.py`, from step 4) and centring are our own code.

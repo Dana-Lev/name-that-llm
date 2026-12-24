@@ -474,8 +474,12 @@ def test_group_reader_learns_and_reloads(tmp_path, monkeypatch):
     assert not np.allclose(probs, alone)  # a passage is read differently next to others
 
     # The LoRA path, as on Kaggle: only the LoRA weights and the head are saved and loaded back.
-    lora = GroupReader(base, epochs=1, lr=1e-2, batch_size=4, max_length=64, lora_rank=4, group_size=4)
+    lora = GroupReader(base, epochs=1, lr=1e-2, batch_size=4, max_length=64, lora_rank=4, group_size=4, fast=True)
     lora.fit(sample["text"], sample["label"], chunks)
+    order = lora._training_order(list(sample["text"]), np.random.default_rng(0))
+    assert sorted(order) == list(range(len(chunks)))  # every chunk once, the longest batch first
+    length = [sum(len(sample["text"][i]) for i in chunk) for chunk in chunks]
+    assert max(length[c] for c in order[:4]) == max(length)
     probs = lora.predict_proba(df["text"], groups)
     again = load_group_reader(lora.save(tmp_path / "saved"), base=base)
     assert again.group_size == 4 and np.allclose(again.predict_proba(df["text"], groups), probs, atol=1e-5)

@@ -61,7 +61,8 @@ class GroupReader(FineTunedEncoder):
         return super().fit(texts, y)
 
     def _training_order(self, texts, rng):
-        """Shuffled chunk order; with fast=True, chunks of similar length share a batch."""
+        """Shuffled chunk order; with fast=True, chunks of similar length share a batch
+        and the longest batch comes first."""
         order = rng.permutation(len(self.chunks_))
         if not self.fast:
             return order
@@ -72,7 +73,12 @@ class GroupReader(FineTunedEncoder):
             part = order[start : start + block]
             part = part[np.argsort([length[c] for c in part], kind="stable")]
             batches += [part[i : i + self.batch_size] for i in range(0, len(part), self.batch_size)]
-        return np.concatenate([batches[i] for i in rng.permutation(len(batches))])
+        batches = [batches[i] for i in rng.permutation(len(batches))]
+        # The longest batch goes first: if it does not fit in GPU memory, the run fails
+        # in its first minute, not hours in.
+        longest = max(range(len(batches)), key=lambda b: max(length[c] for c in batches[b]) * len(batches[b]))
+        batches.insert(0, batches.pop(longest))
+        return np.concatenate(batches)
 
     def _separator_ids(self):
         ids = self.tokenizer_(SEPARATOR, add_special_tokens=False)["input_ids"]

@@ -262,6 +262,20 @@ With reasoning "high" only, 18 more of the 150 real kimi-k3 passages are found b
 by the style model, and kimi-k3's precision rises too (0.354 to 0.457 for TF-IDF). The pool's 6,993
 passages generated with reasoning "low" were not tested on their own.
 
+`train_qwen8b_group_pool.ipynb` (`src/group_encoder.py`, `src/models/group_reader.py`) trains a group
+reader. Every reader so far sees one passage at a time, so it cannot tell what a passage owes to its
+prompt from what it owes to its author; centring corrects the scores afterwards. The group reader puts
+up to four passages that answer the same prompt in one input, one after the other. A language model
+reads left to right, so each passage is read knowing the ones before it; each is averaged over its own
+tokens and gets its own output and loss. When predicting, a prompt group (found by clustering, as for
+centring) is read twice, in order and reversed, and the two log-probabilities are averaged. It is the
+LoRA Qwen 3 8B of `train_qwen8b_lora_pool.ipynb` otherwise (first 18 layers, rank 16), so the two
+compare. Its training passages come from the open pool grouped by prompt (`src.pool.sample_chunks`:
+up to 3,500 per model, in chunks of 1 to 4 passages of one prompt), with kimi-k3 limited to passages
+generated with reasoning "high" (`src.pool.keep_real_kimi`, see the table above). It scores `train.csv`
+read alone, in clustered prompt groups, and in groups of at most 5, about the size the test set seems
+to have. GPU, Qwen 3 8B and the open pool attached; about 6.5 hours. Not run yet.
+
 `python -m src.predict --model tfidf_style_blend --assign` does the
 same locally.
 
@@ -286,6 +300,11 @@ same locally.
   [Open Pool v14](https://www.kaggle.com/competitions/name-that-llm/discussion/752766) found that pool
   kimi-k3 passages generated with reasoning "high" look most like the real ones, and asked for a test
   by training; `src/kimi_experiment.py` is that test.
+- Group reader: reading several passages of one prompt in a single input is the group reader of
+  Siddhant Rajhans's write-up
+  ([discussion 767293](https://www.kaggle.com/competitions/name-that-llm/discussion/767293)), which
+  describes it in a paragraph and releases no training code; `src/models/group_reader.py` and the
+  chunk sampling in `src/pool.py` are written from scratch.
 - Prompt centring: the idea of a prompt-centred view of the scores comes from the public notebook
   [areebbb/0-735-the-model-lineup](https://www.kaggle.com/code/areebbb/0-735-the-model-lineup); our
   grouping (`src/prompts.py`, from step 4) and centring are our own code.
@@ -310,6 +329,7 @@ src/
   features/stylometry.py  hand-made style features
   models/linear.py        logistic regression on TF-IDF and on style features
   models/blend.py         adds the log-probabilities of several models
+  models/group_reader.py  a reader that sees several passages of one prompt at once
   models/__init__.py      the list of models by name
   prompts.py              groups passages by prompt; one model per prompt; centring
   train.py                cross-validation entry point

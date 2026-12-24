@@ -14,12 +14,15 @@ passage.
 import os
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
 from src.data import LABEL_TO_ID
 
 POOL_FILE = "ntl_open_pool.parquet"
 COLUMNS = ["text", "model", "match_weight"]
+PROMPT = "prompt_canon"  # the prompt a passage answers, in one spelling
+REASONING = "gen_reasoning"  # the reasoning setting it was generated with (Open Pool v14 on)
 
 
 def find_pool(root="/kaggle/input"):
@@ -68,3 +71,80 @@ def sample_pool(pool, per_label, matched=False, seed=0):
             weights = None  # not enough weighted rows to draw from
         parts.append(group.sample(n, weights=weights, random_state=seed))
     return pd.concat(parts).reset_index(drop=True)
+
+
+def keep_real_kimi(pool, settings=("high",)):
+    """Drop kimi-k3 passages not generated with one of the reasoning `settings`.
+
+    The real kimi-k3 passages were most likely written with reasoning on: pool
+    passages generated with reasoning "high" are the ones a classifier trained
+    on train.csv recognises (Carrot Production, Open Pool v14), and training
+    TF-IDF on them alone finds 58 of the 150 real kimi-k3 passages against 40
+    (src/kimi_experiment.py). The pool must be loaded with the REASONING column.
+    """
+    kimi = pool["label"] == LABEL_TO_ID["kimi-k3"]
+    keep = ~kimi | pool[REASONING].fillna("unknown").isin(settings)
+    return pool[keep].reset_index(drop=True)
+
+
+def sample_chunks(pool, per_label, size=4, matched=True, per_prompt=12, seed=0):
+    """A sample of the pool cut into chunks of 1 to `size` passages that answer one prompt.
+
+    For src.models.group_reader. Returns (sample, chunks): at most `per_label`
+    passages of each model, and lists of row numbers of `sample`, every row
+    in exactly one list. The pool must be loaded with the PROMPT column;
+    passages with no prompt are chunks of their own.
+
+    Candidates are the 2 x per_label passages of each model drawn first by
+    `match_weight` (as sample_pool does). Prompts are visited in random order,
+    each giving at most `per_prompt` passages of models still short of
+    per_label, cut into chunks of random size; if models are still short after
+    all prompts, the prompts are visited again. So no prompt dominates unless
+    the pool leaves no choice.
+    """
+    rng = np.random.default_rng(seed)
+    labels = pool["label"].to_numpy()
+    weight = pool["match_weight"].fillna(0).to_numpy(dtype=float) if matched else np.ones(len(pool))
+    # Weighted draw without replacement: the largest u ** (1 / weight) come first.
+    key = rng.random(len(pool)) ** (1.0 / np.maximum(weight, 1e-9))
+    by_key = np.argsort(-key, kind="stable")
+    rank = pd.Series(labels[by_key]).groupby(labels[by_key]).cumcount().to_numpy()
+    candidates = by_key[rank < 2 * per_label]
+
+    prompt = pool[PROMPT].to_numpy()[candidates]
+    missing = pd.isna(prompt) | (prompt == "")
+    code = pd.factorize(prompt)[0]
+    code[missing] = code.max() + 1 + np.arange(missing.sum())
+    waiting = {}  # prompt -> its candidates, best last
+    for row, c in zip(candidates[::-1], code[::-1]):
+        waiting.setdefault(c, []).append(row)
+    waiting = list(waiting.values())
+
+    left = np.full(labels.max() + 1, per_label)
+    sizes, chances = np.arange(1, size + 1), np.arange(1, size + 1) / np.arange(1, size + 1).sum()
+    chunks = []
+    while waiting:
+        progress, still_waiting = False, []
+        for i in rng.permutation(len(waiting)):
+            members, taken = waiting[i], []
+            while members and len(taken) < per_prompt:
+                row = members.pop()
+                if left[labels[row]] > 0:
+                    left[labels[row]] -= 1
+                    taken.append(row)
+            if members:
+                still_waiting.append(members)
+            if not taken:
+                continue
+            progress = True
+            taken = [taken[j] for j in rng.permutation(len(taken))]
+            while taken:
+                n = min(int(rng.choice(sizes, p=chances)), len(taken))
+                chunks.append(taken[:n])
+                taken = taken[n:]
+        waiting = still_waiting if progress else []
+
+    rows = np.array([row for chunk in chunks for row in chunk])
+    position = {row: i for i, row in enumerate(rows)}
+    sample = pool.iloc[rows].reset_index(drop=True)
+    return sample, [[position[row] for row in chunk] for chunk in chunks]

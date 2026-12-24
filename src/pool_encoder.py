@@ -69,7 +69,8 @@ def build_pool_qwen_lora(**kwargs):
 
     One epoch: each step costs far more than with DeBERTa. The loss and the
     time left are printed every 100 steps; if the run would pass
-    time_limit_hours it stops there and still saves.
+    time_limit_hours it stops there and still saves. cls=GroupReader builds
+    a group reader (src/models/group_reader.py) with the same settings.
     """
     from src.features.llm import find_llm
 
@@ -91,7 +92,7 @@ def build_pool_qwen_lora(**kwargs):
     )
     settings.update(kwargs)
     pretrained = settings.pop("pretrained", None) or find_llm()
-    return FineTunedEncoder(pretrained, **settings)
+    return settings.pop("cls", FineTunedEncoder)(pretrained, **settings)
 
 
 def build_pool_qwen8b_lora(**kwargs):

@@ -40,6 +40,8 @@ SOURCES = [
     "src/kimi_experiment.py",
     "src/pool_encoder.py",
     "src/train_finetune.py",
+    "src/models/group_reader.py",
+    "src/group_encoder.py",
     "src/models/family_model.py",
     "src/family_experiment.py",
     "src/segrun/segio.py",
@@ -256,6 +258,17 @@ EXPERIMENTS = {
         "later submissions: do not submit it.",
         'from src.pool_encoder import build_pool_qwen14b_lora, main\n\n'
         'main(name="qwen14b_lora_pool", build=build_pool_qwen14b_lora, per_label=3000)',
+    ),
+    # Needs a GPU session, Qwen 3 8B and the open pool (version 14 or later) attached. About 6
+    # hours of training (stops at 7 and still saves), then about half an hour of scoring.
+    "train_qwen8b_group_pool.ipynb": (
+        "a group reader: Qwen 3 8B reading up to four passages of one prompt at once",
+        "then fine-tune the first 18 layers of Qwen 3 8B with LoRA on up to 3,500 open-pool "
+        "passages per model, read in chunks of up to four passages that answer the same prompt, "
+        "with kimi-k3 limited to passages generated with reasoning on; save the LoRA weights and "
+        "score it on `train.csv` read alone and in prompt groups. This trains a model for later "
+        "submissions: do not submit it.",
+        "from src.group_encoder import main\n\ntable = main()\ntable",
     ),
     # Needs a GPU session, Qwen 3 8B and the output of ntl-train-qwen8b-lora-pool attached.
     # About 4 hours.

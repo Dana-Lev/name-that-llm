@@ -405,11 +405,18 @@ class FineTunedEncoder:
                 padding=True,
                 return_tensors="pt",
             )
-            yield (
-                rows,
-                encoded["input_ids"].to(self.device_),
-                encoded["attention_mask"].to(self.device_),
-            )
+            yield rows, {
+                "ids": encoded["input_ids"].to(self.device_),
+                "mask": encoded["attention_mask"].to(self.device_),
+            }
+
+    def _n_items(self, texts):
+        """How many items one epoch draws batches of batch_size from."""
+        return len(texts)
+
+    def _extra_settings(self):
+        """Settings a subclass adds to the saved marker file."""
+        return {}
 
     def _logits(self, ids, mask):
         import torch
@@ -457,7 +464,7 @@ class FineTunedEncoder:
             ],
             weight_decay=0.01,
         )
-        steps = self.epochs * int(np.ceil(len(texts) / self.batch_size))
+        steps = self.epochs * int(np.ceil(self._n_items(texts) / self.batch_size))
         schedule = get_cosine_schedule_with_warmup(optimizer, int(0.1 * steps), steps)
         parameters = trainable + list(self.head_.parameters())
         # 16-bit arithmetic needs the loss scaled up so small gradients survive.
@@ -476,10 +483,10 @@ class FineTunedEncoder:
             self.encoder_.train()
             self.dropout_.train()
             total, seen, recent = 0.0, 0, []
-            for rows, ids, mask in self._batches(texts, self._training_order(texts, rng)):
+            for rows, inputs in self._batches(texts, self._training_order(texts, rng)):
                 target = torch.tensor(targets[rows]).to(self.head_device_)
                 with self._autocast():
-                    logits = self._logits(ids, mask)
+                    logits = self._logits(**inputs)
                 loss = nn.functional.cross_entropy(
                     logits.float(), target, weight=class_weights, label_smoothing=self.label_smoothing
                 )
@@ -554,7 +561,7 @@ class FineTunedEncoder:
                     "max_length": self.max_length, "fast": self.fast, "lora_rank": self.lora_rank,
                     "lora_alpha": self.lora_alpha, "keep_layers": self.keep_layers,
                     "readout_layers": self.readout_layers, "split_after": self.split_after,
-                    "clamp_fp16": self.clamp_fp16}  # fmt: skip
+                    "clamp_fp16": self.clamp_fp16, **self._extra_settings()}  # fmt: skip
         if self.lora_rank:  # which base model to load again, when two sizes are attached
             settings["base_hidden_size"] = self.encoder_.config.hidden_size
         (folder / MARKER_FILE).write_text(json.dumps(settings))
@@ -570,9 +577,9 @@ class FineTunedEncoder:
         # Similar lengths in one batch means less padding, so faster.
         order = np.argsort([len(text) for text in texts], kind="stable")
         with torch.no_grad():
-            for rows, ids, mask in self._batches(texts, order):
+            for rows, inputs in self._batches(texts, order):
                 with self._autocast():
-                    logits = self._logits(ids, mask)
+                    logits = self._logits(**inputs)
                 probs[rows] = torch.softmax(logits.float(), dim=-1).cpu().numpy()
         return probs
 
@@ -591,11 +598,12 @@ def free_gpu():
         torch.cuda.empty_cache()
 
 
-def load_encoder(folder, base=None):
+def load_encoder(folder, base=None, cls=None, **extra):
     """A FineTunedEncoder saved with .save(), ready to predict.
 
     A LoRA model also needs its frozen base model: `base`, or else the
     language model attached as an input (src.features.llm.find_llm).
+    `cls` builds a subclass instead, with `extra` as its own settings.
     """
     import torch
     from torch import nn
@@ -603,11 +611,12 @@ def load_encoder(folder, base=None):
     folder = Path(folder)
     settings = json.loads((folder / MARKER_FILE).read_text())
     lora_rank = settings.get("lora_rank")
-    model = FineTunedEncoder(
+    model = (cls or FineTunedEncoder)(
         str(folder), batch_size=settings["batch_size"], max_length=settings["max_length"],
         fast=settings["fast"], lora_rank=lora_rank, lora_alpha=settings.get("lora_alpha", 32),
         keep_layers=settings.get("keep_layers"), readout_layers=settings.get("readout_layers"),
         split_after=settings.get("split_after"), clamp_fp16=settings.get("clamp_fp16", False),
+        **extra,
     )  # fmt: skip
     model.classes_ = np.array(settings["classes"])
     model.device_ = pick_device()

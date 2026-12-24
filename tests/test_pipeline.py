@@ -399,3 +399,83 @@ def test_centre_within_groups():
     out = centre_within_groups(log_probs, np.array([0, 0, 1]), alpha=0.5)
     assert np.allclose(out[0], log_probs[0] - 0.5 * log_probs[:2].mean(axis=0))
     assert np.allclose(out[2], log_probs[2])  # a group of one is left alone
+
+
+def test_sample_chunks_keeps_prompts_together_and_respects_quotas():
+    """Every sampled passage is in one chunk, chunks never mix prompts, and no model exceeds per_label."""
+    from src.pool import PROMPT, REASONING, keep_real_kimi, sample_chunks
+
+    pool = synthetic_train(n_prompts=20, seed=1)[["text", "model", "prompt_id", "label"]]
+    pool = pool.rename(columns={"prompt_id": PROMPT}).assign(match_weight=1.0)
+    pool[REASONING] = np.random.default_rng(0).choice(["high", "off"], size=len(pool))
+    pool.loc[pool.index[:5], PROMPT] = None  # passages with no prompt are read alone
+
+    filtered = keep_real_kimi(pool)
+    kimi = filtered["label"] == LABEL_TO_ID["kimi-k3"]
+    assert set(filtered.loc[kimi, REASONING]) == {"high"} and len(filtered) < len(pool)
+    assert set(filtered.loc[~kimi, REASONING]) == {"high", "off"}
+
+    sample, chunks = sample_chunks(filtered, per_label=8, size=4)
+    assert sorted(i for chunk in chunks for i in chunk) == list(range(len(sample)))
+    assert sample["label"].value_counts().max() <= 8 and sample["label"].nunique() == len(LABELS)
+    assert max(len(chunk) for chunk in chunks) <= 4 and max(len(chunk) for chunk in chunks) > 1
+    for chunk in chunks:
+        prompts = sample[PROMPT].iloc[chunk]
+        assert len(chunk) == 1 or (prompts.notna().all() and prompts.nunique() == 1)
+
+
+def tiny_language_model(folder, words):
+    """A two-layer causal language model with random weights and a word tokenizer, saved to `folder`."""
+    from tokenizers import Tokenizer, models, pre_tokenizers
+    from transformers import PreTrainedTokenizerFast, Qwen2Config, Qwen2Model
+
+    vocab = {word: i for i, word in enumerate(["[PAD]", "[UNK]", "[EOS]", *sorted(words)])}
+    tokenizer = Tokenizer(models.WordLevel(vocab, unk_token="[UNK]"))
+    tokenizer.pre_tokenizer = pre_tokenizers.Whitespace()
+    PreTrainedTokenizerFast(
+        tokenizer_object=tokenizer, pad_token="[PAD]", unk_token="[UNK]", eos_token="[EOS]"
+    ).save_pretrained(folder)
+    config = Qwen2Config(vocab_size=len(vocab), hidden_size=32, intermediate_size=64, num_hidden_layers=2,
+                         num_attention_heads=2, num_key_value_heads=2, max_position_embeddings=512)  # fmt: skip
+    Qwen2Model(config).save_pretrained(folder)
+    return str(folder)
+
+
+def test_group_reader_learns_and_reloads(tmp_path, monkeypatch):
+    """A tiny group reader learns the tell-tale words, reads groups and alone, and survives save/load."""
+    pytest.importorskip("torch")
+    import src.models.transformer as transformer
+    from src.models.group_reader import GroupReader, balanced_chunks, load_group_reader
+    from src.pool import PROMPT, sample_chunks
+
+    import transformers
+
+    monkeypatch.setattr(transformer, "pick_device", lambda: "cpu")
+    # AutoTokenizer would rebuild Qwen's own tokenizer from the model type and ignore our word list.
+    monkeypatch.setattr(transformers.AutoTokenizer, "from_pretrained", transformers.PreTrainedTokenizerFast.from_pretrained)
+    assert [len(c) for c in balanced_chunks(range(5), 4)] == [3, 2] and balanced_chunks([], 4) == []
+
+    pool = synthetic_train(n_prompts=20, seed=1).rename(columns={"prompt_id": PROMPT}).assign(match_weight=1.0)
+    df = synthetic_train(n_prompts=4)
+    words = {word for text in [*pool["text"], *df["text"]] for word in text.split()}
+    base = tiny_language_model(tmp_path / "tiny", words)
+    sample, chunks = sample_chunks(pool, per_label=20)
+
+    # All weights trained: a frozen random model cannot learn the words through LoRA alone.
+    model = GroupReader(base, epochs=15, lr=1e-2, head_lr_factor=3, batch_size=4, max_length=64,
+                        group_size=4, readout_layers=(1, 2))  # fmt: skip
+    model.fit(sample["text"], sample["label"], chunks)
+    groups = df["prompt_id"].to_numpy()
+    probs = model.predict_proba(df["text"], groups)
+    alone = model.predict_proba(df["text"])
+    assert probs.shape == (len(df), len(LABELS)) and np.allclose(probs.sum(axis=1), 1)
+    assert (model.classes_[probs.argmax(axis=1)] == df["label"]).mean() > 0.8
+    assert (model.classes_[alone.argmax(axis=1)] == df["label"]).mean() > 0.8
+    assert not np.allclose(probs, alone)  # a passage is read differently next to others
+
+    # The LoRA path, as on Kaggle: only the LoRA weights and the head are saved and loaded back.
+    lora = GroupReader(base, epochs=1, lr=1e-2, batch_size=4, max_length=64, lora_rank=4, group_size=4)
+    lora.fit(sample["text"], sample["label"], chunks)
+    probs = lora.predict_proba(df["text"], groups)
+    again = load_group_reader(lora.save(tmp_path / "saved"), base=base)
+    assert again.group_size == 4 and np.allclose(again.predict_proba(df["text"], groups), probs, atol=1e-5)

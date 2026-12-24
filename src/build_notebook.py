@@ -37,6 +37,7 @@ SOURCES = [
     "src/predict.py",
     "src/llm_experiment.py",
     "src/pool_experiment.py",
+    "src/kimi_experiment.py",
     "src/pool_encoder.py",
     "src/train_finetune.py",
     "src/models/family_model.py",
@@ -309,6 +310,17 @@ EXPERIMENTS = {
         "and score them on `train.csv`. This is an experiment: do not submit it.",
         "from src.pool_experiment import main\n\ntable = main()\n"
         'table.pivot(index="variant", columns="model", values="score").round(4)',
+    ),
+    # CPU is enough. Needs the open pool dataset attached, version 14 or later (it has the
+    # gen_reasoning column). Three TF-IDF fits on about 45,000 passages each.
+    "experiment_kimi_reasoning.ipynb": (
+        "which open-pool kimi-k3 passages match the real ones",
+        "then train the TF-IDF and style models on the public open pool three times, with all "
+        "of its kimi-k3 passages, with only those generated with reasoning on, and with all but "
+        "those generated with reasoning off, and score each on `train.csv`. This is an "
+        "experiment: do not submit it.",
+        "from src.kimi_experiment import main\n\ntable = main()\n"
+        'table.drop(columns="kimi_taken_for").round(4)',
     ),
     # Needs a GPU session and an open language model (e.g. Qwen 3) attached.
     "experiment_llm_features.ipynb": (

@@ -300,6 +300,34 @@ def test_pool_experiment_runs_on_a_fake_pool(tmp_path, monkeypatch):
     assert np.load(tmp_path / "probs_pool_2500_blend.npy").shape == (len(df), len(LABELS))
 
 
+def test_kimi_experiment_prefers_the_passages_that_match(tmp_path, monkeypatch):
+    """Pool kimi-k3 passages written without reasoning carry another model's tell-tale word."""
+    import src.kimi_experiment as experiment
+
+    df = synthetic_train(n_prompts=10)
+    pool = synthetic_train(n_prompts=12, seed=1)[["text", "model"]]
+    kimi, other = LABEL_TO_ID["kimi-k3"], LABEL_TO_ID["gpt-5.5"]
+    off = synthetic_train(n_prompts=40, seed=2)[["text", "model"]]
+    off = off[off["model"] == "kimi-k3"].assign(text=lambda d: d["text"].str.replace(f"tell{kimi}", f"tell{other}"))
+    pool["gen_reasoning"] = "high"
+    off["gen_reasoning"] = "off"
+    pool = pd.concat([pool, off]).assign(match_weight=1.0)
+    pool.to_parquet(tmp_path / "ntl_open_pool.parquet")
+    monkeypatch.setenv("NTL_POOL_FILE", str(tmp_path / "ntl_open_pool.parquet"))
+    monkeypatch.setattr(experiment, "load_train", lambda _: df)
+    monkeypatch.setattr(experiment, "find_data_dir", lambda: "unused")
+
+    table = experiment.main(tmp_path).set_index(["variant", "model"])
+    assert table.loc[("kimi_all", "tfidf"), "n_kimi"] == 52
+    assert table.loc[("kimi_reasoning_high", "tfidf"), "n_kimi"] == 12
+    assert table.loc[("kimi_reasoning_high", "tfidf"), "kimi_recall"] > 0.9
+    assert table.loc[("kimi_reasoning_high", "tfidf"), "score"] >= table.loc[("kimi_all", "tfidf"), "score"]
+
+    pool.drop(columns="gen_reasoning").to_parquet(tmp_path / "ntl_open_pool.parquet")
+    with pytest.raises(KeyError, match="gen_reasoning"):
+        experiment.main(tmp_path)
+
+
 def test_pool_augmented_model_trains_on_both_sources(tmp_path, monkeypatch):
     """Tell-tale words that exist only in the pool must still be learned."""
     from src.models.pool_model import PoolAugmented

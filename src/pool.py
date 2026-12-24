@@ -33,9 +33,22 @@ def find_pool(root="/kaggle/input"):
     return hits[0]
 
 
-def load_pool(path=None):
-    """Read the pool with an integer `label` column, like load_train."""
-    pool = pd.read_parquet(find_pool() if path is None else path, columns=COLUMNS)
+def load_pool(path=None, extra_columns=()):
+    """Read the pool with an integer `label` column, like load_train.
+
+    `extra_columns` are read too; a column the file does not have is an error
+    that lists the ones it has.
+    """
+    path = find_pool() if path is None else path
+    columns = [*COLUMNS, *extra_columns]
+    try:
+        pool = pd.read_parquet(path, columns=columns)
+    except Exception as error:
+        available = list(pd.read_parquet(path).columns) if extra_columns else []
+        missing = [column for column in columns if column not in available]
+        if not missing:
+            raise
+        raise KeyError(f"{path} has no column {missing}; it has {available}") from error
     pool = pool[pool["model"].isin(LABEL_TO_ID)].reset_index(drop=True)
     pool["label"] = pool["model"].map(LABEL_TO_ID)
     return pool

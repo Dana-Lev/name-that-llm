@@ -49,11 +49,19 @@ def build_pool_qwen8b_group(**kwargs):
     reader's batch, so a passage costs about the same to train on (a little
     more: attention grows with the length of the input). time_limit_hours=7
     stops training and still saves, leaving time to score train.csv.
+
+    The first run, at the single reader's learning rate of 2e-4, stopped at
+    step 1,962 of 11,207 with a loss that was not finite on 20 batches in a
+    row while every trained weight was finite: a layer output had passed the
+    16-bit limit, as in the first 14B runs, here with inputs up to four times
+    longer. So this reader takes the 14B's remedy: layer outputs are kept
+    inside the 16-bit range (clamp_fp16, which also logs the largest one) and
+    the learning rate is halved.
     """
     from src.models.group_reader import GroupReader
     from src.pool_encoder import build_pool_qwen8b_lora
 
-    settings = dict(cls=GroupReader, group_size=4, batch_size=4, time_limit_hours=7)
+    settings = dict(cls=GroupReader, group_size=4, batch_size=4, time_limit_hours=7, clamp_fp16=True, lr=1e-4)
     settings.update(kwargs)
     return build_pool_qwen8b_lora(**settings)
 

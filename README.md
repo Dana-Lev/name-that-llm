@@ -274,7 +274,12 @@ compare. Its training passages come from the open pool grouped by prompt (`src.p
 up to 3,500 per model, in chunks of 1 to 4 passages of one prompt), with kimi-k3 limited to passages
 generated with reasoning "high" (`src.pool.keep_real_kimi`, see the table above). It scores `train.csv`
 read alone, in clustered prompt groups, and in groups of at most 5, about the size the test set seems
-to have. GPU, Qwen 3 8B and the open pool attached; about 6.5 hours. Not run yet.
+to have. GPU, Qwen 3 8B and the open pool attached; about 5.5 hours. The pool gave 63,000 passages in 44,825
+chunks (33,781 of one passage, 5,912 of two, 3,133 of three, 1,999 of four). The first run, at the
+single reader's learning rate of 2e-4, stopped at step 1,962 of 11,207: the loss was not finite on 20
+batches in a row although every trained weight was, the sign of a layer output past the 16-bit limit,
+as in the first 14B runs. The second run uses the 14B's remedy (layer outputs kept inside the 16-bit
+range, learning rate 1e-4). No score yet.
 
 `python -m src.predict --model tfidf_style_blend --assign` does the
 same locally.

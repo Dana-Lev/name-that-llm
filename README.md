@@ -279,7 +279,25 @@ chunks (33,781 of one passage, 5,912 of two, 3,133 of three, 1,999 of four). The
 single reader's learning rate of 2e-4, stopped at step 1,962 of 11,207: the loss was not finite on 20
 batches in a row although every trained weight was, the sign of a layer output past the 16-bit limit,
 as in the first 14B runs. The second run uses the 14B's remedy (layer outputs kept inside the 16-bit
-range, learning rate 1e-4). No score yet.
+range, learning rate 1e-4). It ran to the end in 337 minutes; the largest layer output was 14,296,
+far from the limit of 65,504, so the guard never had to act and the lower learning rate was what
+mattered.
+
+| How `train.csv` is read | Balanced accuracy |
+|---|---|
+| `qwen8b_lora_tuned`, each passage alone | 0.567 |
+| group reader, each passage alone | 0.552 |
+| group reader, clustered prompt groups | 0.581 |
+| group reader, groups of at most 5 | 0.575 |
+
+Reading in groups is worth +0.029 to the same model, close to the +0.024 of the write-up the idea
+comes from. Inside the blend the picture is different. Added to the alpha 0.5 centred blend with the
+tuned 8B kept, the group reader lifts 0.7002 to 0.711-0.714 at weights 1.0 to 1.5, better in 5/5 folds
+(0.7143 with the weight picked on the other folds, groups of at most 5). But its read-alone scores gain
+just as much (0.7139): after centring, the blend already has what group reading adds, and the gain is
+that of a second, different 8B. Replacing the tuned 8B with the group reader loses. This is the size
+and kind of local gain the 14B had (0.7139), which scored 0.633 on the public board against 0.645, so
+it is not a public gain until submitted. Not submitted yet.
 
 `python -m src.predict --model tfidf_style_blend --assign` does the
 same locally.

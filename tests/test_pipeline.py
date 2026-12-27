@@ -483,3 +483,15 @@ def test_group_reader_learns_and_reloads(tmp_path, monkeypatch):
     probs = lora.predict_proba(df["text"], groups)
     again = load_group_reader(lora.save(tmp_path / "saved"), base=base)
     assert again.group_size == 4 and np.allclose(again.predict_proba(df["text"], groups), probs, atol=1e-5)
+
+    # As a submission uses it: found by its folder, the passages grouped by clustering.
+    import src.features.llm as llm
+    from src.models.group_reader import SavedGroupReader
+    from src.prompts import cluster_prompts
+
+    monkeypatch.setenv("NTL_ENCODER_DIR", str(tmp_path / "saved"))
+    monkeypatch.setattr(llm, "find_llm", lambda hidden_size=None: base)
+    saved = SavedGroupReader(name=None).fit(df["text"], df["label"])
+    assert np.array_equal(saved.classes_, lora.classes_)
+    clustered = again.predict_proba(df["text"], cluster_prompts(df["text"]))
+    assert np.allclose(saved.predict_proba(df["text"]), clustered, atol=1e-5)

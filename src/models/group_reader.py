@@ -19,7 +19,8 @@ this code is ours.
 
 import numpy as np
 
-from src.models.transformer import FineTunedEncoder, load_encoder, rms_normalise
+from src.models.transformer import FineTunedEncoder, SavedEncoder, free_gpu, load_encoder, rms_normalise
+from src.prompts import cluster_prompts
 
 SEPARATOR = "\n\n"  # between passages, and before the first
 
@@ -163,3 +164,30 @@ def load_group_reader(folder, base=None):
 
     settings = json.loads((Path(folder) / MARKER_FILE).read_text())
     return load_encoder(folder, base, cls=GroupReader, group_size=settings["group_size"])
+
+
+class SavedGroupReader(SavedEncoder):
+    """A group reader trained in another notebook (train_qwen8b_group_pool.ipynb), for a submission.
+
+    fit() only finds it, as for SavedEncoder. predict_proba groups the passages
+    by prompt with the clustering that centring uses, and reads each group
+    together. The test set has no prompt ids, so the groups are a guess: a
+    passage put in the wrong group is read next to passages of another prompt.
+    On train.csv the clustered groups score 0.581 against 0.552 read alone.
+    """
+
+    def __init__(self, name="qwen8b_group_pool", threshold=0.90):
+        super().__init__(name)
+        self.threshold = threshold
+
+    def predict_proba(self, texts):
+        texts = list(texts)
+        groups = cluster_prompts(texts, threshold=self.threshold)
+        sizes = np.bincount(groups)
+        print(f"group reader: {len(sizes)} prompt groups, {(sizes == 1).sum()} passages read alone", flush=True)
+        model = load_group_reader(self.folder_)
+        try:
+            return model.predict_proba(texts, groups)
+        finally:
+            del model
+            free_gpu()

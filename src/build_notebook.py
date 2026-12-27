@@ -169,6 +169,11 @@ NOTEBOOKS = {
         "the 0.645 blend plus the LoRA Qwen 3 14B, centred at alpha 0.5",
         {"model": "pool_glm_prefix_qwen8b_tuned_qwen14b_centred_blend", "assign": False},
     ),
+    # The 0.645 notebook's inputs plus the output of ntl-train-qwen8b-group-pool. GPU T4 x2.
+    "submission_pool_glm_prefix_qwen8b_tuned_group_centred_blend.ipynb": (
+        "the 0.645 blend plus the group reader, centred at alpha 0.5",
+        {"model": "pool_glm_prefix_qwen8b_tuned_group_centred_blend", "assign": False},
+    ),
     # A probe, not a contender: the LoRA-tuned Qwen alone (0.547 on train.csv), to see whether
     # it holds up on the test prompts. Needs a GPU session, Qwen 3 4B and the output of
     # ntl-train-qwen-lora-pool attached; about 10 minutes.

@@ -316,6 +316,44 @@ def build_pool_glm_prefix_qwen8b_tuned_qwen14b_centred_blend():
     Weights 0.25 to 1.5 all gain 0.006 to 0.015; picked on the other folds, 0.715."""
     return PromptCentred(build_pool_glm_prefix_qwen8b_tuned_qwen14b_blend, alpha=0.5)
 
+
+def load_qwen8b_group_pool():
+    """The group reader (train_qwen8b_group_pool.ipynb): a LoRA Qwen 3 8B that reads up to
+    four passages of one prompt in one input. 0.581 on train.csv read in clustered prompt
+    groups, 0.552 read alone. Loads on top of the attached Qwen 3 8B."""
+    from src.models.group_reader import SavedGroupReader
+
+    return SavedGroupReader("qwen8b_group_pool")
+
+
+def build_pool_qwen8b_group_large_blend():
+    """build_pool_qwen8b_large_blend with the tuned 8B, plus the group reader, both at weight 1."""
+    return LogProbBlend(
+        [
+            (build_pool_tfidf_logreg, 1.0),
+            (build_style_logreg, 0.5),
+            (load_deberta_pool_large, 1.0),
+            (load_deberta_pool_big, 0.5),
+            (build_llm_logreg, 0.5),
+            (load_qwen8b_lora_tuned, 1.0),
+            (load_qwen8b_group_pool, 1.0),
+        ]
+    )
+
+
+def build_pool_glm_prefix_qwen8b_tuned_group_blend():
+    """The 0.628 blend with the group reader added at weight 1, the rest unchanged. Needs the
+    0.628 blend's inputs plus the output of ntl-train-qwen8b-group-pool."""
+    return TwoPrefixGLMBlend(build_pool_qwen8b_group_large_blend)
+
+
+def build_pool_glm_prefix_qwen8b_tuned_group_centred_blend():
+    """As above, centred within prompt groups at alpha 0.5 (the 0.645 setting): 0.711 on
+    train.csv against 0.700 without the group reader, better in 5 of 5 folds. The group
+    reader read alone gains as much, so after centring the gain is that of a second 8B; the
+    14B's equal local gain scored 0.633 on the public board against 0.645."""
+    return PromptCentred(build_pool_glm_prefix_qwen8b_tuned_group_blend, alpha=0.5)
+
 MODELS = {
     "tfidf_logreg": build_tfidf_logreg,
     "style_logreg": build_style_logreg,
@@ -350,6 +388,9 @@ MODELS = {
     "qwen14b_lora_pool": load_qwen14b_lora_pool,
     "pool_glm_prefix_qwen8b_tuned_qwen14b_blend": build_pool_glm_prefix_qwen8b_tuned_qwen14b_blend,
     "pool_glm_prefix_qwen8b_tuned_qwen14b_centred_blend": build_pool_glm_prefix_qwen8b_tuned_qwen14b_centred_blend,
+    "qwen8b_group_pool": load_qwen8b_group_pool,
+    "pool_glm_prefix_qwen8b_tuned_group_blend": build_pool_glm_prefix_qwen8b_tuned_group_blend,
+    "pool_glm_prefix_qwen8b_tuned_group_centred_blend": build_pool_glm_prefix_qwen8b_tuned_group_centred_blend,
 }
 
 # Kaggle inputs each model needs besides the competition data (see
@@ -407,6 +448,11 @@ INPUTS["pool_glm_prefix_qwen8b_tuned_qwen14b_blend"] = (
     *INPUTS["pool_glm_prefix_qwen8b_tuned_blend"], "llm:14b", "encoder:qwen14b_lora_pool",
 )
 INPUTS["pool_glm_prefix_qwen8b_tuned_qwen14b_centred_blend"] = INPUTS["pool_glm_prefix_qwen8b_tuned_qwen14b_blend"]
+INPUTS["qwen8b_group_pool"] = ("llm:8b", "encoder:qwen8b_group_pool")
+INPUTS["pool_glm_prefix_qwen8b_tuned_group_blend"] = (
+    *INPUTS["pool_glm_prefix_qwen8b_tuned_blend"], "encoder:qwen8b_group_pool",
+)
+INPUTS["pool_glm_prefix_qwen8b_tuned_group_centred_blend"] = INPUTS["pool_glm_prefix_qwen8b_tuned_group_blend"]
 
 # Models too heavy for a quick test: they fine-tune or run a pretrained
 # network, or train on the open pool. Run them on Kaggle.
@@ -441,4 +487,7 @@ NEURAL = {
     "qwen14b_lora_pool",
     "pool_glm_prefix_qwen8b_tuned_qwen14b_blend",
     "pool_glm_prefix_qwen8b_tuned_qwen14b_centred_blend",
+    "qwen8b_group_pool",
+    "pool_glm_prefix_qwen8b_tuned_group_blend",
+    "pool_glm_prefix_qwen8b_tuned_group_centred_blend",
 }

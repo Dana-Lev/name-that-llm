@@ -297,7 +297,13 @@ tuned 8B kept, the group reader lifts 0.7002 to 0.711-0.714 at weights 1.0 to 1.
 just as much (0.7139): after centring, the blend already has what group reading adds, and the gain is
 that of a second, different 8B. Replacing the tuned 8B with the group reader loses. This is the size
 and kind of local gain the 14B had (0.7139), which scored 0.633 on the public board against 0.645, so
-it is not a public gain until submitted. Not submitted yet.
+it is not a public gain until submitted.
+
+`submission_pool_glm_prefix_qwen8b_tuned_group_centred_blend.ipynb` is the 0.645 blend with the group
+reader added at weight 1 (`SavedGroupReader` in `src/models/group_reader.py`): it clusters the test
+passages into prompt groups, as centring does, and reads each group together. 0.711 on `train.csv`.
+Needs GPU T4 x2 and the 0.645 notebook's inputs plus the output of `ntl-train-qwen8b-group-pool`.
+Not submitted yet.
 
 `python -m src.predict --model tfidf_style_blend --assign` does the
 same locally.

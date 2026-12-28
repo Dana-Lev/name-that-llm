@@ -90,6 +90,7 @@ fold, saves out-of-fold probabilities to `oof/`, and appends rows to `experiment
 | As above with alpha 0.9 | 0.710 | | 0.637 |
 | Qwen 3 14B, first 24 layers read from 5 of them, LoRA-tuned on the open pool only (scored on all of train.csv) | 0.570 | | |
 | The alpha 0.5 centred blend plus the LoRA Qwen 3 14B at weight 1 (better in 5 of 5 folds) | 0.714 | | 0.633 |
+| The alpha 0.5 centred blend plus the group reader (Qwen 3 8B reading a prompt's passages together) at weight 1 (better in 5 of 5 folds) | 0.711 | | 0.649 |
 
 Balanced accuracy, mean of 5 prompt-grouped folds; the standard deviation across folds is 0.01–0.03.
 Random guessing scores 0.056.
@@ -303,7 +304,9 @@ it is not a public gain until submitted.
 reader added at weight 1 (`SavedGroupReader` in `src/models/group_reader.py`): it clusters the test
 passages into prompt groups, as centring does, and reads each group together. 0.711 on `train.csv`.
 Needs GPU T4 x2 and the 0.645 notebook's inputs plus the output of `ntl-train-qwen8b-group-pool`.
-Not submitted yet.
+On the public board it scored 0.649, our best so far, against 0.645 without the group reader. The
+difference of 0.004 is too small to tell from chance on the public board's roughly 1,600 passages,
+so it shows the group reader does not hurt there, not yet that it helps.
 
 `python -m src.predict --model tfidf_style_blend --assign` does the
 same locally.

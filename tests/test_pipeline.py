@@ -423,6 +423,18 @@ def test_sample_chunks_keeps_prompts_together_and_respects_quotas():
         prompts = sample[PROMPT].iloc[chunk]
         assert len(chunk) == 1 or (prompts.notna().all() and prompts.nunique() == 1)
 
+    # Half the passages get a prompt of their own. Visiting the shared prompts first leaves
+    # fewer passages to be read alone, with the same quotas.
+    lonely = filtered.copy()
+    own = np.arange(len(lonely)) % 2 == 0
+    lonely.loc[own, PROMPT] = [f"own{i}" for i in range(own.sum())]
+    alone = {}
+    for grouped_first in (False, True):
+        sample, chunks = sample_chunks(lonely, per_label=4, size=4, grouped_first=grouped_first)
+        assert sample["label"].value_counts().max() <= 4 and sample["label"].nunique() == len(LABELS)
+        alone[grouped_first] = sum(len(chunk) == 1 for chunk in chunks)
+    assert alone[True] < 0.75 * alone[False]
+
 
 def tiny_language_model(folder, words):
     """A two-layer causal language model with random weights and a word tokenizer, saved to `folder`."""
@@ -495,3 +507,66 @@ def test_group_reader_learns_and_reloads(tmp_path, monkeypatch):
     assert np.array_equal(saved.classes_, lora.classes_)
     clustered = again.predict_proba(df["text"], cluster_prompts(df["text"]))
     assert np.allclose(saved.predict_proba(df["text"]), clustered, atol=1e-5)
+
+
+def test_group_encoder_continues_on_unseen_passages(tmp_path, monkeypatch):
+    """A second round starts from the first round's weights and trains on passages it has not seen."""
+    pytest.importorskip("torch")
+    import transformers
+
+    import src.group_encoder as experiment
+    import src.models.transformer as transformer
+    from src.models.group_reader import GroupReader, load_group_reader
+    from src.pool import PROMPT, REASONING, drop_used, text_keys
+
+    monkeypatch.setattr(transformer, "pick_device", lambda: "cpu")
+    monkeypatch.setattr(transformers.AutoTokenizer, "from_pretrained", transformers.PreTrainedTokenizerFast.from_pretrained)
+    df = synthetic_train(n_prompts=3)
+    pool = synthetic_train(n_prompts=20, seed=1)[["text", "model", "prompt_id"]]
+    pool = pool.rename(columns={"prompt_id": PROMPT}).assign(match_weight=1.0)
+    pool[REASONING] = np.where(np.arange(len(pool)) % 40 < 18, "off", "high")  # half of kimi-k3's are real
+    pool.to_parquet(tmp_path / "ntl_open_pool.parquet")
+    words = {word for text in [*pool["text"], *df["text"]] for word in text.split()}
+    base = tiny_language_model(tmp_path / "tiny", words)
+    monkeypatch.setenv("NTL_POOL_FILE", str(tmp_path / "ntl_open_pool.parquet"))
+    monkeypatch.setattr(experiment, "load_train", lambda _: df)
+    monkeypatch.setattr(experiment, "find_data_dir", lambda: "unused")
+    monkeypatch.setattr(experiment, "PER_LABEL", 6)
+    monkeypatch.setattr(transformer, "find_saved_encoder", lambda name: tmp_path / name)
+    trained_on = []
+
+    def build(**settings):
+        settings = {k: v for k, v in settings.items() if k in ("start_from", "head_lr_factor", "epochs")}
+        model = GroupReader(base, **{"epochs": 1, "lr": 1e-2, "batch_size": 4, "max_length": 64, "lora_rank": 4,
+                                     "group_size": 4, **settings})  # fmt: skip
+        fit = model.fit
+        model.fit = lambda texts, y, chunks: (trained_on.append((list(texts), chunks, settings)), fit(texts, y, chunks))[1]
+        return model
+
+    experiment.main(tmp_path, per_label=6, name="round1", build=build)
+    first = set(text_keys(trained_on[0][0]))
+    assert set(np.load(tmp_path / "round1" / experiment.USED_FILE)) == first and len(first) == 6 * len(LABELS)
+    (tmp_path / "round1" / experiment.USED_FILE).unlink()  # as the first real run, which saved no keys
+
+    table = experiment.main(tmp_path, per_label=6, name="round2", start="round1", build=build)
+    texts, chunks, settings = trained_on[1]
+    assert settings["start_from"] == str(tmp_path / "round1") and settings["head_lr_factor"] == 1
+    kimi = set(text_keys(pool.loc[pool["model"] == "kimi-k3", "text"]))
+    second = set(text_keys(texts))
+    assert not (second & first) - kimi  # only kimi-k3, with few real passages, has to repeat some
+    assert len(second) == 6 * len(LABELS)
+    assert set(np.load(tmp_path / "round2" / experiment.USED_FILE)) == first | second
+    assert set(table["reading"]) == {"alone", "groups", "small"}
+
+    real = experiment.keep_real_kimi(experiment.load_pool(extra_columns=[PROMPT, REASONING]))
+    left, short = drop_used(real, np.array(sorted(first), dtype=np.uint64), 6)
+    n_kimi = (real["label"] == LABEL_TO_ID["kimi-k3"]).sum()
+    assert short == [LABEL_TO_ID["kimi-k3"]] and 6 < n_kimi < 12  # too few to give 6 unseen ones
+    assert (left["label"] == LABEL_TO_ID["kimi-k3"]).sum() == n_kimi and len(left) == len(real) - 6 * 17
+
+    # Continuing without a training step gives back the saved reader: the weights were loaded.
+    groups = df["prompt_id"].to_numpy()
+    saved = load_group_reader(tmp_path / "round2", base=base).predict_proba(df["text"], groups)
+    same = build(start_from=str(tmp_path / "round2"), epochs=0)
+    same.fit(texts, np.array([LABEL_TO_ID[m] for m in pool.set_index("text").loc[texts, "model"]]), chunks)
+    assert np.allclose(same.predict_proba(df["text"], groups), saved, atol=1e-5)

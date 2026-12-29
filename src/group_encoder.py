@@ -19,9 +19,18 @@ reading in groups does:
 - small groups: those groups cut at random into groups of at most 5, about
   the size the hidden test set seems to have.
 
+A second round continues a trained reader on pool passages it has not seen:
+
+    main(name="qwen8b_group_pool2", start="qwen8b_group_pool", per_label=5500)
+
+It needs the output of the earlier round attached as well. The reader keeps
+its weights and trains one more epoch on a new sample, drawn with the prompts
+that have several passages first, so more passages are read in groups.
+
 Outputs:
 
-- <name>/: the LoRA weights and head, for a later submission.
+- <name>/: the LoRA weights and head, for a later submission, and the keys
+  of every passage it was trained on (USED_FILE), for a later round.
 - probs_<name>_alone.npy, probs_<name>.npy (groups), probs_<name>_small.npy:
   class probabilities for every train.csv passage.
 - <name>.csv: the three scores.
@@ -35,11 +44,15 @@ import pandas as pd
 from sklearn.metrics import balanced_accuracy_score
 
 from src.data import LABELS, find_data_dir, load_train
-from src.pool import PROMPT, REASONING, keep_real_kimi, load_pool, sample_chunks
+from src.pool import PROMPT, REASONING, drop_used, keep_real_kimi, load_pool, sample_chunks, text_keys
 from src.prompts import cluster_prompts
 
 PER_LABEL = 3500  # about 63,000 passages; the single-passage 8B reader had 71,500 in 7 hours
 SMALL_GROUP = 5
+USED_FILE = "ntl_used.npy"  # text_keys of the passages a saved reader was trained on
+# A second round starts from a trained head, so the head takes the same step as the rest;
+# time_limit_hours leaves an hour of Kaggle's 12 for loading and scoring.
+CONTINUE_SETTINGS = dict(head_lr_factor=1, time_limit_hours=10.3)
 
 
 def build_pool_qwen8b_group(**kwargs):
@@ -91,19 +104,52 @@ def describe_chunks(sample, chunks):
     )
 
 
+def used_before(start_from, pool):
+    """Keys of the passages the reader saved in `start_from` was trained on.
+
+    A reader of a second round or later saved them. The first round did not,
+    so its sample is drawn again as main() drew it; if the pool has changed
+    since, a few of its passages may be drawn a second time, which is harmless.
+    """
+    saved = Path(start_from) / USED_FILE
+    if saved.exists():
+        return np.load(saved)
+    sample, chunks = sample_chunks(pool, PER_LABEL)
+    # The same numbers as in the first round's log mean the same pool, so the same passages.
+    print(f"the first round's sample, drawn again: {describe_chunks(sample, chunks)}", flush=True)
+    return text_keys(sample["text"])
+
+
 def main(out_dir=".", per_label=PER_LABEL, name="qwen8b_group_pool", build=build_pool_qwen8b_group,
-         **encoder_settings):  # fmt: skip
+         start=None, seed=1, **encoder_settings):  # fmt: skip
+    """start=<name of an earlier round's output folder> continues that reader on unseen passages."""
     out_dir = Path(out_dir)
     df = load_train(find_data_dir())
     y = df["label"].to_numpy()
     pool = keep_real_kimi(load_pool(extra_columns=[PROMPT, REASONING]))
-    sample, chunks = sample_chunks(pool, per_label)
-    print(f"training on {describe_chunks(sample, chunks)}; testing on {len(df)} train.csv passages", flush=True)
+    if start is None:
+        used = np.array([], dtype=np.uint64)
+        sample, chunks = sample_chunks(pool, per_label)
+    else:
+        from src.models.transformer import find_saved_encoder
+
+        start_from = find_saved_encoder(name=start)
+        used = used_before(start_from, pool)
+        pool, short = drop_used(pool, used, per_label)
+        print(f"continuing {start_from}: {len(used)} passages seen before are left out"
+              + (f", except for {', '.join(LABELS[k] for k in short)} (too few unseen)" if short else ""),
+              flush=True)  # fmt: skip
+        sample, chunks = sample_chunks(pool, per_label, seed=seed, grouped_first=True)
+        encoder_settings = {**CONTINUE_SETTINGS, "start_from": str(start_from), **encoder_settings}
+    alone = sum(len(chunk) == 1 for chunk in chunks) / len(sample)
+    print(f"training on {describe_chunks(sample, chunks)}, {alone:.0%} of the passages read alone; "
+          f"testing on {len(df)} train.csv passages", flush=True)  # fmt: skip
 
     started = time.time()
     model = build(**encoder_settings).fit(sample["text"], sample["label"], chunks)
     minutes = (time.time() - started) / 60
     model.save(out_dir / name)  # before scoring, so the weights survive a later error
+    np.save(out_dir / name / USED_FILE, np.union1d(used, text_keys(sample["text"])))
     print(f"trained in {minutes:.0f} min; saved to {out_dir / name}", flush=True)
 
     groups = cluster_prompts(df["text"].to_numpy())

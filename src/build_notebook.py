@@ -275,6 +275,18 @@ EXPERIMENTS = {
         "submissions: do not submit it.",
         "from src.group_encoder import main\n\ntable = main()\ntable",
     ),
+    # Needs a GPU session, Qwen 3 8B, the open pool and the output of ntl-train-qwen8b-group-pool
+    # attached. About 9 hours of training (stops at 10.3 and still saves), then half an hour of scoring.
+    "train_qwen8b_group_pool2.ipynb": (
+        "a second round of the group reader, on pool passages it has not seen",
+        "then continue the group reader of `train_qwen8b_group_pool.ipynb` for one more epoch on "
+        "up to 5,500 open-pool passages per model that it was not trained on, drawn with the "
+        "prompts that have several passages first so that more of them are read in groups; save "
+        "the LoRA weights and score it on `train.csv` read alone and in prompt groups. This trains "
+        "a model for later submissions: do not submit it.",
+        'from src.group_encoder import main\n\n'
+        'table = main(name="qwen8b_group_pool2", start="qwen8b_group_pool", per_label=5500)\ntable',
+    ),
     # Needs a GPU session, Qwen 3 8B and the output of ntl-train-qwen8b-lora-pool attached.
     # About 4 hours.
     "train_qwen8b_lora_tuned.ipynb": (

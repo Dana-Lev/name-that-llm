@@ -313,12 +313,16 @@ more readers (the 8B, its tuned version, the group reader) added 0.004 on the pu
 a larger model (the 14B) lost, while more pool data had been worth far more earlier (the DeBERTa went
 from 0.500 to 0.541 on `train.csv` with twice the passages and more epochs). So this round adds data,
 not size: the trained reader continues for one more epoch on up to 5,500 pool passages per model that
-it has not seen (`src.pool.drop_used`; kimi-k3 has too few real ones and repeats some). The sample is
+it has not seen (`src.pool.drop_used`; kimi-k3 and qwen3.8-max have too few unseen ones and repeat some). The sample is
 drawn with the prompts that have several passages first (`grouped_first` in `src.pool.sample_chunks`),
 because in the first round 54% of the passages were read alone, and the test passages mostly are not.
 The head takes the same step as the rest, and each round saves the keys of the passages it used, so a
 third round can leave them out too. GPU, Qwen 3 8B, the open pool and the output of
-`ntl-train-qwen8b-group-pool` attached; about 9 hours of training. Not run yet.
+`ntl-train-qwen8b-group-pool` attached.
+
+It trained on 97,163 pool passages in 46,948 chunks, 18% of the passages read alone, for 441 minutes.
+On `train.csv` the reader went from 0.552 to 0.591 reading each passage alone, from 0.581 to 0.626 in
+clustered prompt groups and from 0.575 to 0.632 in groups of at most 5. Not tested in the blend yet.
 
 `python -m src.predict --model tfidf_style_blend --assign` does the
 same locally.

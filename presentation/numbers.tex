@@ -1,0 +1,28 @@
+% The figures that may still change before the review. build_deck.py (the slides) and script_he.tex
+% both read this file, so update a number here once and rebuild both.
+% Source of every value: experiments.csv (columns cv_mean and public_lb) and README.md.
+
+\newcommand{\AsOf}{29 Dec 2026}        % the day these numbers were read from experiments.csv
+
+% Presenters. \SpeakerA speaks on slides 1 to 7 and runs the first demo; \SpeakerB speaks on
+% slides 8 to 14 and runs the second. To swap them, swap the two names. \SplitSpeakersfalse
+% prints the script for one speaker, with no names.
+\newcommand{\Team}{Dana Lev and Ayala}   % as printed on the title slide; add Ayala's surname
+\newcommand{\SpeakerA}{אילה}
+\newcommand{\SpeakerB}{דנה}
+\newif\ifSplitSpeakers \SplitSpeakerstrue
+
+% Our best submission so far (row centred_blend_qwen8b_group).
+\newcommand{\BestPublic}{0.649}        % public leaderboard
+\newcommand{\BestLocal}{0.711}         % train.csv, 5 folds, the blend as submitted
+\newcommand{\NumSubmissions}{25}       % rows of experiments.csv with a public_lb value
+\newcommand{\NumExperiments}{51}       % rows of experiments.csv
+
+% The blend with the group reader's second round (row centred_blend_qwen8b_group2).
+\newcommand{\PendingLocal}{0.720}
+\newcommand{\PendingPublic}{0.000}     % fill in once it is scored on Kaggle ...
+\newif\ifPendingScored \PendingScoredfalse   % ... and change false to true
+
+% The group reader's last round on train.csv (train_qwen8b_group_host.ipynb).
+\newif\ifHostRoundDone \HostRoundDonefalse   % change to true once it has run
+\newcommand{\HostRoundLocal}{0.000}    % its score on train.csv, read in groups

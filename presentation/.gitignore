@@ -1,0 +1,10 @@
+cache/
+*.aux
+*.log
+*.nav
+*.out
+*.snm
+*.toc
+*.vrb
+__pycache__/
+build/

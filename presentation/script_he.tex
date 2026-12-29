@@ -1,0 +1,439 @@
+% !TEX program = xelatex
+% Hebrew speaker script for the midpoint review. Build: cd presentation && tectonic script_he.tex
+% On Overleaf: upload this file and numbers.tex, and choose Menu > Compiler > XeLaTeX.
+% Slide numbers, titles and times match the Google Slides deck (and build_deck.py --titles).
+% Numbers that may still change are read from numbers.tex.
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2.1cm]{geometry}
+\usepackage{fontspec}
+\usepackage{xcolor,enumitem,booktabs,array}
+\usepackage[most]{tcolorbox}
+\usepackage{polyglossia}
+\setmainlanguage{hebrew}
+\setotherlanguage{english}
+% Arial and Menlo where they are installed (macOS). Elsewhere, Overleaf included, FreeSans and DejaVu Sans Mono,
+% which come with TeX Live; FreeSans has Hebrew.
+\IfFontExistsTF{Arial}{%
+  \setmainfont{Arial}
+  \newfontfamily\hebrewfont[Script=Hebrew]{Arial}
+  \newfontfamily\hebrewfonttt[Script=Hebrew]{Arial}
+  \newfontfamily\englishfont{Arial}
+}{%
+  \newcommand{\FreeSansFiles}{Extension=.otf,UprightFont=*,BoldFont=*Bold,ItalicFont=*Oblique,BoldItalicFont=*BoldOblique}
+  \setmainfont{FreeSans}[\FreeSansFiles]
+  \newfontfamily\hebrewfont{FreeSans}[Script=Hebrew,\FreeSansFiles]
+  \newfontfamily\hebrewfonttt{FreeSans}[Script=Hebrew,\FreeSansFiles]
+  \newfontfamily\englishfont{FreeSans}[\FreeSansFiles]
+}
+\IfFontExistsTF{Menlo}{\setmonofont{Menlo}[Scale=0.82]}{\setmonofont{DejaVuSansMono}[Scale=0.82,Extension=.ttf,
+  UprightFont=*,BoldFont=*-Bold,ItalicFont=*-Oblique,BoldItalicFont=*-BoldOblique]}
+
+\input{numbers.tex}
+
+\definecolor{accent}{HTML}{257DE0}
+\definecolor{muted}{HTML}{666666}
+\definecolor{soft}{HTML}{EDF3FB}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}
+\linespread{1.12}
+\emergencystretch=4em
+\pagestyle{plain}
+
+% English and code inside Hebrew text. Signed numbers and percentages go in \en too.
+\newcommand{\en}[1]{\textenglish{#1}}
+\newcommand{\code}[1]{\textenglish{\texttt{#1}}}
+\newcommand{\model}[1]{\mbox{\textenglish{#1}}}
+% A stage direction: something to do or point at, not to say.
+\newcommand{\stage}[1]{{\small\color{accent}\textbf{לעשות:} #1}\par}
+\newcommand{\who}[1]{\ifSplitSpeakers\quad\textbf{#1}\fi}
+% \slide{number}{time}{title as in the deck}{speaker}
+\newcommand{\slide}[4]{%
+  \medskip
+  \begin{tcolorbox}[colback=soft,colframe=soft,boxrule=0pt,arc=2pt,left=6pt,right=6pt,top=4pt,bottom=4pt,
+                    before skip=10pt,after skip=6pt]
+  \textbf{שקף #1}\quad\en{\textbf{#3}}\hfill\en{#2}\who{#4}
+  \end{tcolorbox}\nopagebreak}
+\newtcolorbox{demobox}[1]{colback=white,colframe=black!80,boxrule=0.6pt,arc=2pt,left=6pt,right=6pt,top=4pt,
+  bottom=4pt,title={#1},fonttitle=\bfseries,before skip=8pt,after skip=8pt}
+\newcommand{\head}[1]{\bigskip{\Large\textbf{#1}}\par\smallskip}
+
+\begin{document}
+
+{\LARGE\textbf{סקירת אמצע: תסריט דיבור}}\par
+{\large\en{Name That LLM} · \en{\Team} · הנתונים נכונים ל־\en{\AsOf}}\par
+\medskip
+התסריט הולך שקף אחרי שקף, לפי המצגת ב־\en{Google Slides}. המספרים והכותרות של השקפים כאן זהים למצגת: במצגת החלק שלפני הנקודתיים כתוב קטן מעל הכותרת.
+הטקסט הרגיל הוא מה שאומרים. שורות כחולות שמתחילות ב״לעשות״ הן פעולות, לא דיבור.
+הזמן ליד כל שקף הוא יעד, והסכום הוא 15 דקות בדיוק, כולל שתי ההדגמות.
+
+\head{לוח זמנים}
+
+\begin{center}
+\begin{tabular}{c l c c c}
+\toprule
+\textbf{שקף} & \textbf{כותרת} & \textbf{זמן} & \textbf{עד דקה} & \ifSplitSpeakers\textbf{מי}\fi \\
+\midrule
+1 & \en{Name That LLM} & \en{0:20} & \en{0:20} & \ifSplitSpeakers\SpeakerA\fi \\
+2 & \en{The challenge: who wrote this?} & \en{1:00} & \en{1:20} & \ifSplitSpeakers\SpeakerA\fi \\
+3 & \en{The data: 2,699 short passages, 150 prompts} & \en{1:00} & \en{2:20} & \ifSplitSpeakers\SpeakerA\fi \\
+4 & \en{The environment: one loop for every experiment} & \en{1:15} & \en{3:35} & \ifSplitSpeakers\SpeakerA\fi \\
+5 & \en{The baseline: counting words and characters} (הדגמה) & \en{1:45} & \en{5:20} & \ifSplitSpeakers\SpeakerA\fi \\
+6 & \en{Progress: 0.351 to \BestPublic{} on the public leaderboard} & \en{0:45} & \en{6:05} & \ifSplitSpeakers\SpeakerA\fi \\
+7 & \en{Idea 1: more data, from the open pool} & \en{1:00} & \en{7:05} & \ifSplitSpeakers\SpeakerA\fi \\
+\midrule
+8 & \en{Idea 2: readers fine-tuned to name the author} & \en{1:00} & \en{8:05} & \ifSplitSpeakers\SpeakerB\fi \\
+9 & \en{Idea 3: ask the GLM models themselves} & \en{1:15} & \en{9:20} & \ifSplitSpeakers\SpeakerB\fi \\
+10 & \en{Idea 4: centre the scores within a prompt} & \en{1:15} & \en{10:35} & \ifSplitSpeakers\SpeakerB\fi \\
+11 & \en{Idea 5: a group reader} & \en{1:00} & \en{11:35} & \ifSplitSpeakers\SpeakerB\fi \\
+12 & \en{Today: the blend, and what is still hard} (הדגמה) & \en{1:45} & \en{13:20} & \ifSplitSpeakers\SpeakerB\fi \\
+13 & \en{Lessons: what did not work, and what is next} & \en{1:15} & \en{14:35} & \ifSplitSpeakers\SpeakerB\fi \\
+14 & \en{Credits: what we built on, and what is ours} & \en{0:25} & \en{15:00} & \ifSplitSpeakers\SpeakerB\fi \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\ifSplitSpeakers
+החלוקה: \textbf{\SpeakerA} בשקפים 1 עד 7 (\en{7:05}), כולל ההדגמה הראשונה. \textbf{\SpeakerB} בשקפים 8 עד 14
+(\en{7:55}), כולל ההדגמה השנייה. כדי להחליף ביניהן, מחליפים את שני השמות ב־\code{numbers.tex} ובונים מחדש.
+\else
+התסריט מודפס כאן לדוברת אחת. כדי להדפיס את החלוקה בין שתי הדוברות, משנים ב־\code{numbers.tex} את
+\code{\textbackslash SplitSpeakersfalse} ל־\code{\textbackslash SplitSpeakerstrue}.
+\fi
+
+\head{לפני שמתחילים}
+
+\begin{itemize}[itemsep=2pt,topsep=2pt]
+\item לפתוח טרמינל עם גופן גדול וחלון גבוה, ולהיכנס לתיקיית הפרויקט:\\
+  \code{cd \textasciitilde/Desktop/kaggle}\\
+  \code{source .venv/bin/activate}
+\item להריץ פעם אחת מראש \code{python presentation/demo.py ours}. בפעם הראשונה זה לוקח כ־50 שניות, כי הוא מקבץ את
+  הקטעים לפרומפטים ושומר את התוצאה. אחרי זה, שנייה אחת.
+\item להריץ פעם אחת מראש \code{python presentation/demo.py baseline} ולוודא שהממוצע הוא 0.343. כ־40 שניות.
+\item ההדגמות צריכות את התיקיות \code{data/} ו־\code{oof/} על המחשב. הן לא ב־\en{GitHub}. אין צורך באינטרנט.
+\item לפתוח את המצגת ב־\en{Google Slides} במצב הצגה, ואת הטרמינל בחלון שני.
+\item שתי ההדגמות רצות מאותו מחשב, זה שיש עליו \code{data/} ו־\code{oof/}. כשמתחלפות, לא מחליפים מחשב.
+\item אם ציון התעדכן: לעדכן את \code{numbers.tex}, לבנות מחדש את התסריט, ולבנות מחדש את המצגת (\code{build\_deck.py}) ולייבא אותה, או לתקן ביד את שקפים 4, 6, 11, 12 ו־13.
+\end{itemize}
+
+\newpage
+\head{התסריט}
+
+% ------------------------------------------------------------------ 1
+\slide{1}{0:20}{Name That LLM}{\SpeakerA}
+
+שלום, אני \SpeakerA\ifSplitSpeakers, ואיתי \SpeakerB\fi. זו סקירת האמצע של הפרויקט שלנו בתחרות \en{Name That LLM} ב־\en{Kaggle}.
+מקבלים קטע טקסט קצר, וצריך לומר איזה מ־18 מודלי שפה כתב אותו.
+נתחיל באתגר ובנתונים, ונגיע לרעיונות שלנו ולשתי הדגמות קצרות.
+
+% ------------------------------------------------------------------ 2
+\slide{2}{1:00}{The challenge: who wrote this?}{\SpeakerA}
+
+\stage{להצביע על שני הקטעים משמאל.}
+הנה שני קטעים מתוך נתוני האימון. שניהם עונים על אותו פרומפט, לפי התוכן משהו על תרגום שירה.
+את העליון כתב \model{claude-sonnet-5}, ואת התחתון \model{gpt-5.6-sol}.
+הנושא זהה, ואפילו הרעיון זהה: בשניהם התרגום הוא בגידה שנשארת נאמנה. מה ששונה הוא רק הסגנון. זה כל הקושי.
+
+\stage{להצביע על המספרים ועל הטבלה מימין.}
+יש 18 מודלים של 6 חברות. חמישה מהם של \en{OpenAI}, חמישה של \en{Anthropic} וארבעה של \en{Google}.
+כלומר צריך להבדיל גם בין מודלים מאותה משפחה, וזה החלק הקשה באמת.
+
+המדד הוא \en{balanced accuracy}: לכל מודל בנפרד בודקים איזה חלק מהקטעים שלו זיהינו, ועושים ממוצע על 18 המודלים.
+ניחוש אקראי נותן 0.056.
+
+% ------------------------------------------------------------------ 3
+\slide{3}{1:00}{The data: 2,699 short passages, 150 prompts}{\SpeakerA}
+
+קובץ האימון, \code{train.csv}, קטן: 2,699 קטעים שעונים על 150 פרומפטים.
+לכל פרומפט יש 17 או 18 תשובות, כי כל מודל ענה על כל פרומפט פעם אחת.
+יש ארבע עמודות: מזהה, מזהה הפרומפט, הטקסט והמודל. את הפרומפט עצמו לא מקבלים.
+
+\stage{להצביע על הגרף.}
+הקטעים קצרים. בממוצע 115 מילים, החציון 101, והארוך ביותר 274.
+
+קבוצת המבחן נסתרת: בערך 4,000 קטעים, על פרומפטים שלא ראינו, ובלי מזהה פרומפט.
+
+ומה שחשוב לזכור להמשך: כל התשובות לפרומפט חולקות את אותו נושא. הנושא לא אומר כלום על מי כתב.
+רק הסגנון אומר, ויש לנו בערך מאה מילים של סגנון.
+
+% ------------------------------------------------------------------ 4
+\slide{4}{1:15}{The environment: one loop for every experiment}{\SpeakerA}
+
+לפני הרעיונות, סביבת העבודה. בנינו לולאה אחת, וכל ניסוי עובר בה.
+
+\stage{לעבור על השורה העליונה משמאל לימין.}
+לכל מודל יש שם ברישום המודלים. מריצים אותו ב־\en{cross-validation} של חמישה חלקים.
+התחזיות שלו נשמרות לקובץ, 18 הסתברויות לכל קטע. והתוצאה נרשמת כשורה ב־\code{experiments.csv}.
+יש שם כבר \NumExperiments{} שורות.
+
+הנקודה החשובה היא החלוקה לחלקים: היא לפי פרומפט. פרומפט שלם נמצא או באימון או בבדיקה, אף פעם לא בשניהם.
+כך הבדיקה המקומית דומה למבחן, שגם בו הפרומפטים חדשים.
+
+\stage{לעבור על השורה התחתונה.}
+מודלים קלים רצים על המחשב הנייד. את המודלים הגדולים מאמנים ב־\en{Kaggle}, על \en{GPU}.
+את המחברות שם לא כותבים ביד: סקריפט בונה אותן מהקוד שלנו, ובדיקה אוטומטית נכשלת אם מחברת לא מעודכנת.
+
+ומכיוון שהתחזיות שמורות, אפשר לבדוק שילוב חדש של מודלים בשניות, בלי לאמן שום דבר מחדש.
+את זה נראה בהדגמה השנייה.
+
+% ------------------------------------------------------------------ 5
+\slide{5}{1:45}{The baseline: counting words and characters}{\SpeakerA}
+
+\begin{demobox}{הדגמה 1: מודל הבסיס, כ־40 שניות}
+\stage{להריץ מיד בתחילת השקף, ולדבר בזמן שזה רץ:}
+\code{python presentation/demo.py baseline}
+\end{demobox}
+
+אני מריצה עכשיו את מודל הבסיס. הוא מתאמן כרגע על המחשב הזה, חמש פעמים, פעם לכל חלק. זה לוקח כ־40 שניות,
+אז בינתיים אסביר מה הוא עושה.
+
+יש בו שני שלבים. הראשון, \en{TF-IDF}: סופרים כמה פעמים מופיעים בקטע כל מילה, כל צמד מילים, וכל רצף של 2 עד 5 תווים.
+השני, רגרסיה לוגיסטית על הספירות האלה, עם 18 מחלקות. אין כאן הבנה של הטקסט, רק ספירה.
+
+\stage{כשהפלט מגיע, להצביע על חמש השורות של החלקים ועל הממוצע.}
+הנה: ציון לכל חלק, ובממוצע 0.343. בלידרבורד הציבורי הוא קיבל 0.351. הרבה יותר מניחוש, ורחוק מלהספיק.
+
+\stage{להצביע על השורה האחרונה בפלט.}
+ועוד משהו בפלט: ב־\en{34\%} מהקטעים הוא צודק. ב־\en{36\%} הוא מזהה את החברה ומתבלבל במודל.
+רק ב־\en{30\%} הוא טועה גם בחברה. כלומר הקושי הוא בתוך המשפחות.
+
+\stage{לחזור למצגת, לשורה האחרונה בטבלה.}
+ולקח ראשון. ב־\code{train.csv} כל מודל מופיע פעם אחת בכל פרומפט, אז ניסינו להכריח את זה גם בתחזיות.
+מקומית הציון קפץ ל־0.496. בלידרבורד, 0.355, כלומר כלום.
+המסקנה: קבוצת המבחן לא בנויה כמו \code{train.csv}, וכל רעיון צריך להיבדק גם בלידרבורד.
+
+% ------------------------------------------------------------------ 6
+\slide{6}{0:45}{Progress: 0.351 to \BestPublic{} on the public leaderboard}{\SpeakerA}
+
+\stage{להצביע על הגרף, ובסוף על המספרים משמאל.}
+זה כל המסלול שלנו עד היום. כל נקודה היא הגשה, ויש \NumSubmissions{} כאלה.
+נקודה סגולה היא שיא חדש שלנו, ונקודה אפורה היא הגשה שלא שיפרה.
+התחלנו ב־0.351, ואנחנו היום ב־\BestPublic.
+
+רואים שההתקדמות היא במדרגות, וכמעט כל מדרגה היא רעיון אחד. בשקפים הבאים נעבור על חמישה רעיונות, לפי הסדר.
+
+מקומית, על \code{train.csv}, השילוב של היום מקבל \BestLocal, לעומת 0.343 של מודל הבסיס.
+
+% ------------------------------------------------------------------ 7
+\slide{7}{1:00}{Idea 1: more data, from the open pool}{\SpeakerA}
+
+הרעיון הראשון הוא הפשוט ביותר: עוד נתונים. ב־\code{train.csv} יש רק 150 קטעים לכל מודל.
+משתתפים אחרים בתחרות יצרו קטעים מאותם 18 מודלים ופרסמו אותם כמאגר פתוח, בערך 226,000 קטעים.
+זה מאגר ציבורי, וחוקי התחרות מתירים להשתמש בו.
+
+אז אנחנו מאמנים על המאגר, ואת \code{train.csv} שומרים לבדיקה בלבד.
+
+\stage{להצביע על הטבלה העליונה, ואז על התחתונה.}
+אותו \en{TF-IDF} בדיוק עולה מ־0.343 ל־0.485. \en{DeBERTa}, שנגיע אליו מיד, עולה מ־0.341 ל־0.541.
+ובלידרבורד השילוב עלה מ־0.411 ל־0.492, ואז ל־0.581.
+
+זה הצעד הגדול ביותר בפרויקט, \en{+0.17} בלידרבורד, ורק מנתונים.
+
+הסתייגות אחת: התוויות במאגר הן מה שהמקורות שלו מצהירים. לא בדקנו אותן בעצמנו.
+
+\ifSplitSpeakers את הרעיונות הבאים תציג \SpeakerB.\fi
+
+% ------------------------------------------------------------------ 8
+\ifSplitSpeakers\stage{כאן מתחלפות. \SpeakerB{} ממשיכה, על אותו מחשב.}\fi
+\slide{8}{1:00}{Idea 2: readers fine-tuned to name the author}{\SpeakerB}
+
+הרעיון השני: להחליף את הספירה במודל שבאמת קורא. קורא, אצלנו, הוא מודל שפה מוכן שקורא את הקטע.
+אנחנו ממצעים את הווקטורים של המילים, ומוסיפים שכבה אחת שמוציאה 18 ציונים.
+
+יש שני סוגים. \en{DeBERTa} קטן מספיק כדי לאמן את כל המשקלים שלו.
+\en{Qwen 3}, בגדלים \en{4B} ו־\en{8B}, גדול מדי בשביל זה. שם משתמשים ב־\en{LoRA}:
+מקפיאים את המודל, ומאמנים רק מטריצות קטנות שמתווספות ל־18 השכבות הראשונות שלו.
+
+\stage{להצביע על הטבלה.}
+כל קורא לבד מקבל בין 0.54 ל־0.59. הטוב ביותר, 0.586, הוא \en{Qwen 8B} אחרי שני סבבי אימון נוספים על \code{train.csv}.
+
+ניסינו גם מודל גדול יותר, \en{14B}. לבד הוא לא היה טוב יותר, ובשילוב הוא הפסיד בלידרבורד, אז השארנו אותו בחוץ.
+
+ביחד הקוראים טובים יותר מכל אחד לבד, כי הם טועים בקטעים שונים.
+
+% ------------------------------------------------------------------ 9
+\slide{9}{1:15}{Idea 3: ask the GLM models themselves}{\SpeakerB}
+
+הרעיון השלישי מטפל בזוג שהיה החלש ביותר שלנו: \model{glm-5.3} ו־\model{glm-5.3-flash}.
+זיהינו רק 0.20 ו־0.37 מהקטעים שלהם.
+
+לשני המודלים האלה יש משקלים פתוחים, כלומר אפשר להריץ אותם בעצמנו.
+ומודל מוצא את הטקסט של עצמו סביר יותר מטקסט של מודל אחר.
+אז מעבירים כל קטע דרך שניהם, ומודדים כמה סביר כל אחד מהם מוצא אותו. מסווג קטן קורא את המספרים האלה ומחליט.
+
+הבעיה היא זמן. על כל קבוצת המבחן זה היה לוקח בערך שש וחצי שעות.
+לכן מריצים רק על \en{30\%} מהקטעים, אלה שהשילוב חושב שהכי דומים ל־\en{GLM}.
+ב־\code{train.csv}, ב־\en{30\%} האלה נמצאים \en{96\%} מקטעי ה־\en{GLM} האמיתיים.
+
+\stage{להצביע על העמודות מימין למעלה, ואז על הטבלה.}
+התוצאה: הזיהוי של שני המודלים עלה ל־0.57 ול־0.56, ובלידרבורד השילוב עלה מ־0.581 ל־0.606.
+וכשמודדים פעמיים, עם שתי פתיחות שונות לפני הקטע, הלידרבורד עלה שוב, מ־0.609 ל־0.624.
+
+המודל גדול מאוד, 118 ג׳יגה, אז הוא רץ ב־\en{Kaggle} בחלקים, עם כלי ציבורי של \en{José Padilla}.
+
+% ------------------------------------------------------------------ 10
+\slide{10}{1:15}{Idea 4: centre the scores within a prompt}{\SpeakerB}
+
+הרעיון הרביעי חוזר למה שאמרנו על הנתונים. הנושא של פרומפט דוחף את כל הקטעים שלו לכיוון אותם מודלים.
+זו הטיה שמשותפת לכל הקבוצה, ואפשר להוריד אותה.
+
+במבחן אין מזהה פרומפט, אז קודם מקבצים את קטעי המבחן לקבוצות, לפי מילות הנושא שלהם.
+
+\stage{להצביע על הנוסחה.}
+אחר כך, בכל קבוצה, מחשבים את הציון הממוצע של כל מודל, ומחסירים חלק ממנו מכל קטע.
+הציון של הקטע, פחות אלפא כפול הממוצע של הקבוצה שלו.
+מה שהפרומפט עשה לכולם מתבטל, ומה שמייחד קטע אחד נשאר.
+
+בלידרבורד זה העלה אותנו מ־0.628 ל־0.645, עם אלפא של 0.5.
+
+\stage{להצביע על הגרף: הקו האפור ואז הסגול.}
+ובגרף יש עוד לקח. מקומית, בקו האפור, מרכוז חזק יותר ממשיך לעזור. בלידרבורד, בקו הסגול, השיא הוא ב־0.5 ואחריו ירידה.
+כל נקודה סגולה היא הגשה.
+ההסבר שלנו: במבחן הקבוצות כנראה קטנות יותר מ־18 הקטעים שיש לכל פרומפט ב־\code{train.csv}.
+
+% ------------------------------------------------------------------ 11
+\slide{11}{1:00}{Idea 5: a group reader}{\SpeakerB}
+
+הרעיון החמישי הוא החדש ביותר. כל הקוראים עד עכשיו רואים קטע אחד בכל פעם.
+הקורא הקבוצתי מקבל, בקלט אחד, עד ארבע תשובות לאותו פרומפט, ונותן שם לכותב של כל אחת.
+כשהוא רואה את השכנים, הוא יכול להבחין מה בא מהפרומפט ומה בא מהכותב.
+
+\stage{להצביע על הטבלה העליונה.}
+אותו מודל בדיוק: כשהוא קורא כל קטע לבד, 0.552. בקבוצות, 0.581.
+ואחרי סבב אימון שני, על קטעים מהמאגר שהוא עוד לא ראה, 0.626. זה הקורא הבודד הטוב ביותר שלנו.
+
+\stage{להצביע על הטבלה התחתונה.}
+בשילוב: בלי הקורא הקבוצתי 0.645 בלידרבורד, ואיתו \BestPublic, הציון הטוב ביותר שלנו.
+צריך לומר ביושר: הפרש של 0.004 על בערך 1,600 קטעים הוא בתוך הרעש.
+\ifPendingScored
+הגרסה עם הסבב השני קיבלה בלידרבורד \PendingPublic.
+\fi
+
+הרעיון הוא של \en{Siddhant Rajhans}, מפורום התחרות. הקוד שלנו נכתב מאפס.
+
+% ------------------------------------------------------------------ 12
+\slide{12}{1:45}{Today: the blend, and what is still hard}{\SpeakerB}
+
+אז איך הכול מתחבר. שלושה שלבים.
+אחת: מחברים את לוג ההסתברויות של כל החברים בשילוב, כל אחד כפול משקל.
+שתיים: שלב ה־\en{GLM}. שלוש: מרכוז בתוך פרומפט.
+החברים הם \en{TF-IDF} על המאגר, מאפייני סגנון, שני \en{DeBERTa}, מאפיינים מ־\en{Qwen 4B}, \en{Qwen 8B} עם \en{LoRA}, והקורא הקבוצתי.
+
+\begin{demobox}{הדגמה 2: השילוב שלנו, כשנייה אחת}
+\stage{להריץ, ואז לגלול לראש הפלט:}
+\code{python presentation/demo.py ours}
+\end{demobox}
+
+ההדגמה בונה את השילוב עכשיו, מהתחזיות השמורות, בלי לאמן כלום. לכן זה לוקח שנייה.
+
+\stage{להצביע על החלק הראשון בפלט, הסולם.}
+בראש הפלט, הסולם: 0.343 למודל הבסיס, 0.485 עם המאגר, ואחרי הקוראים, שלב ה־\en{GLM} והמרכוז, 0.700.
+עם הקורא הקבוצתי, \BestLocal.
+
+\stage{לגלול לסוף הפלט, לפרומפט \en{p060}.}
+בסוף הפלט, פרומפט אחד מהנתונים ו־18 התשובות שלו. השילוב צודק ב־12 מהן.
+ושימו לב לטעויות: \model{gpt-5.6-luna} זוהה כ־\model{gpt-5.6-sol}. אותה משפחה.
+
+\stage{לחזור למצגת, לגרף.}
+ובגרף, הזיהוי של כל מודל: באפור מודל הבסיס, בסגול השילוב. כמעט כולם עלו מאוד.
+מה שעדיין קשה: \model{gemini-3.7-flash} עם 0.39, \model{kimi-k3} עם 0.41, ו־\model{claude-fable-5} עם 0.47.
+
+% ------------------------------------------------------------------ 13
+\slide{13}{1:15}{Lessons: what did not work, and what is next}{\SpeakerB}
+
+לא פחות חשוב: מה לא עבד.
+
+\stage{לעבור על הטבלה, שורה אחרי שורה.}
+להכריח כל מודל להופיע פעם אחת בפרומפט: \en{+0.112} מקומית, ואפס בלידרבורד.
+לאזן את התחזיות בין 18 המודלים: \en{+0.021} מקומית, \en{+0.002} בלידרבורד.
+קורא גדול יותר, \en{14B}: עלה מקומית, וירד בלידרבורד.
+ושלושה רעיונות שלא הוסיפו כלום כבר מקומית: מומחה לכל חברה, מודל שפה לכל כותב, ואימון עצמי על תחזיות בטוחות.
+
+הלקח: רווח מקומי שנשען על המבנה של \code{train.csv} לא עובר למבחן. ועוד נתונים עזרו יותר ממודל גדול יותר.
+
+\stage{לעבור לצד ימין, \en{Next}.}
+מה הלאה.
+\ifPendingScored
+הגשנו את השילוב עם הסבב השני של הקורא הקבוצתי, והוא קיבל \PendingPublic.
+\else
+להגיש את השילוב עם הסבב השני של הקורא הקבוצתי. מקומית הוא מקבל \PendingLocal.
+\fi
+\ifHostRoundDone
+הסבב האחרון של הקורא הקבוצתי, על \code{train.csv} עצמו, הסתיים, עם \HostRoundLocal{} מקומית.
+\else
+סבב אחרון של הקורא הקבוצתי, על \code{train.csv} עצמו, שרץ עכשיו.
+\fi
+ו־\model{kimi-k3}, המודל החלש שלנו: מצאנו שקטעים מהמאגר שנוצרו עם \en{reasoning} גבוה דומים יותר לקטעים האמיתיים.
+כש־\en{TF-IDF} מתאמן רק עליהם, הזיהוי של \model{kimi-k3} עולה מ־0.267 ל־0.387. התוכנית היא לאמן כך את כל הקוראים.
+ואז נבחר שתי הגשות סופיות. התחרות נסגרת ב־13 בינואר.
+
+% ------------------------------------------------------------------ 14
+\slide{14}{0:25}{Credits: what we built on, and what is ours}{\SpeakerB}
+
+ולסיום, קרדיטים. השתמשנו במאגר הפתוח של \en{Carrot Production}, בכלים של \en{José Padilla} להרצת מודלי ה־\en{GLM},
+ברעיונות ממחברת ציבורית אחת, וברעיון הקורא הקבוצתי של \en{Siddhant Rajhans}.
+
+מה ששלנו: הלולאה והבדיקה, בחירת הקוראים והאימון שלהם, הסינון של \en{30\%} בשלב ה־\en{GLM}, הקיבוץ והמרכוז,
+הקוד של הקורא הקבוצתי, וכל הניסויים. הרשימה המלאה, עם קישורים, נמצאת ב־\en{README}.
+
+תודה. נשמח לשאלות.
+
+\head{תוכנית ההדגמות}
+
+שתי ההדגמות רצות על המחשב הנייד, מתיקיית הפרויקט, בלי אינטרנט ובלי \en{GPU}. כל פקודה מתחילה ב־\code{python presentation/}.
+
+\begin{center}
+\begin{tabular}{c l p{6.2cm} c}
+\toprule
+\textbf{שקף} & \textbf{פקודה} & \textbf{מה רואים} & \textbf{זמן ריצה} \\
+\midrule
+5 & \code{demo.py baseline} & אימון חי של מודל הבסיס על חמישה חלקים, ממוצע 0.343 & כ־40 שניות \\
+12 & \code{demo.py ours} & הסולם, הזיהוי של כל מודל, ופרומפט \en{p060} & כשנייה \\
+גיבוי & \code{demo.py data} & גודל הנתונים, המודלים לפי חברה, שלוש תשובות לפרומפט אחד & כשנייה \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{itemize}[itemsep=2pt,topsep=2pt]
+\item ההדגמה הראשונה היא הארוכה. מריצים אותה ברגע שעוברים לשקף 5, ומדברים בזמן שהיא רצה.
+\item ההדגמה השנייה מהירה רק אם הריצו אותה פעם אחת מראש על אותו מחשב. בלי זה היא לוקחת כ־50 שניות.
+\item בפלט של ההדגמה השנייה יש שורה \en{blend of 6 models 0.633}. המספר הזה מחושב במקום ולא רשום ביומן הניסויים,
+  אז לא מתעכבים עליו.
+\item \code{demo.py data} לא נכלל בלוח הזמנים. הוא שם למקרה ששואלים איך הנתונים נראים.
+\item אם הדגמה נכשלת: לא מנסים לתקן מול הקהל. המספרים העיקריים שהיא מדפיסה נמצאים גם בשקפים: בטבלה בשקף 5, בגרף בשקף 12
+  ובטבלאות בשקפים 7 ו־11. ממשיכים מהם.
+\end{itemize}
+
+\head{שאלות צפויות}
+
+\textbf{למה הציון המקומי, \BestLocal, גבוה מהציון בלידרבורד, \BestPublic?}\\
+ב־\code{train.csv} יש לכל פרומפט 17 או 18 תשובות, ובמבחן הקבוצות כנראה קטנות יותר, אז הקיבוץ והמרכוז עוזרים שם פחות.
+ראינו את זה ישירות בגרף של האלפא. בנוסף, המשקלים בשילוב נבחרו על \code{train.csv}.
+
+\textbf{איך אתם יודעים שאין דליפה בין אימון לבדיקה?}\\
+החלוקה היא לפי פרומפט, אז מודל אף פעם לא נבדק על פרומפט שהתאמן עליו. המודלים שאומנו על המאגר לא ראו את \code{train.csv} בכלל.
+והקורא שהמשיך להתאמן על \code{train.csv} אומן לכל חלק על ארבעת החלקים האחרים.
+
+\textbf{מותר להשתמש במאגר הפתוח?}\\
+כן. חוקי התחרות מתירים נתונים חיצוניים ציבוריים, והמאגר מפורסם ברישיון \en{CC BY-SA 4.0}.
+התוויות בו הן הצהרות של המקורות, ולא בדקנו אותן.
+
+\textbf{למה לא פשוט מודל גדול יותר?}\\
+ניסינו. \en{Qwen 14B} קיבל לבד 0.570, מול 0.567 של ה־\en{8B}. בשילוב הוא עלה מקומית ל־0.714, אבל בלידרבורד ירד ל־0.633 מול 0.645.
+עוד נתונים עזרו לנו הרבה יותר מעוד גודל.
+
+\textbf{העלייה ל־\BestPublic{} אמיתית?}\\
+אי אפשר לדעת עדיין. ההפרש הוא 0.004, והלידרבורד הציבורי מחושב על בערך 1,600 קטעים.
+זה מראה שהקורא הקבוצתי לא מזיק, לא שהוא עוזר.
+
+\textbf{למה שלב ה־\en{GLM} רץ רק על \en{30\%} מהקטעים?}\\
+בגלל זמן. על כל המבחן זה היה לוקח בערך שש וחצי שעות, ולמחברת הגשה ב־\en{Kaggle} יש מגבלת זמן.
+ב־\en{30\%} שנבחרים נמצאים \en{96\%} מקטעי ה־\en{GLM} האמיתיים ב־\code{train.csv}.
+
+\textbf{מה ההבדל בין הקורא הקבוצתי למרכוז?}\\
+המרכוז מתקן את הציונים אחרי שהמודל כבר קרא כל קטע לבד. הקורא הקבוצתי רואה את התשובות האחרות בזמן הקריאה.
+בתוך השילוב רוב הרווח של הקריאה בקבוצות כבר מגיע מהמרכוז, ולכן התוספת שלו קטנה.
+
+\textbf{למה \model{gemini-3.7-flash} לא השתפר?}\\
+עדיין אין לנו הסבר בדוק. זה ברשימת הדברים לבדוק.
+
+\end{document}

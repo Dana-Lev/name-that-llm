@@ -508,6 +508,14 @@ def test_group_reader_learns_and_reloads(tmp_path, monkeypatch):
     clustered = again.predict_proba(df["text"], cluster_prompts(df["text"]))
     assert np.allclose(saved.predict_proba(df["text"]), clustered, atol=1e-5)
 
+    # Read in small groups: every clustered group cut at random into groups of at most 2.
+    from src.models.group_reader import split_groups
+
+    small = split_groups(cluster_prompts(df["text"]), 2)
+    assert np.bincount(small).max() <= 2 and len(np.unique(small)) > len(np.unique(cluster_prompts(df["text"])))
+    saved_small = SavedGroupReader(name=None, small=2).fit(df["text"], df["label"])
+    assert np.allclose(saved_small.predict_proba(df["text"]), again.predict_proba(df["text"], small), atol=1e-5)
+
 
 def test_group_encoder_continues_on_unseen_passages(tmp_path, monkeypatch):
     """A second round starts from the first round's weights and trains on passages it has not seen."""

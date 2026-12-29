@@ -79,21 +79,6 @@ def build_pool_qwen8b_group(**kwargs):
     return build_pool_qwen8b_lora(**settings)
 
 
-def split_groups(groups, size, seed=0):
-    """Cut every group at random into groups of at most `size`; returns new group ids."""
-    from src.models.group_reader import balanced_chunks
-
-    rng = np.random.default_rng(seed)
-    out = np.zeros(len(groups), dtype=int)
-    next_id = 0
-    for group in np.unique(groups):
-        members = rng.permutation(np.where(groups == group)[0])
-        for part in balanced_chunks(members, size):
-            out[part] = next_id
-            next_id += 1
-    return out
-
-
 def describe_chunks(sample, chunks):
     sizes = pd.Series([len(chunk) for chunk in chunks]).value_counts().sort_index()
     per_label = sample["label"].value_counts()
@@ -151,6 +136,8 @@ def main(out_dir=".", per_label=PER_LABEL, name="qwen8b_group_pool", build=build
     model.save(out_dir / name)  # before scoring, so the weights survive a later error
     np.save(out_dir / name / USED_FILE, np.union1d(used, text_keys(sample["text"])))
     print(f"trained in {minutes:.0f} min; saved to {out_dir / name}", flush=True)
+
+    from src.models.group_reader import split_groups
 
     groups = cluster_prompts(df["text"].to_numpy())
     readings = {"alone": None, "groups": groups, "small": split_groups(groups, SMALL_GROUP)}

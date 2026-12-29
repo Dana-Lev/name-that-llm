@@ -91,6 +91,7 @@ fold, saves out-of-fold probabilities to `oof/`, and appends rows to `experiment
 | Qwen 3 14B, first 24 layers read from 5 of them, LoRA-tuned on the open pool only (scored on all of train.csv) | 0.570 | | |
 | The alpha 0.5 centred blend plus the LoRA Qwen 3 14B at weight 1 (better in 5 of 5 folds) | 0.714 | | 0.633 |
 | The alpha 0.5 centred blend plus the group reader (Qwen 3 8B reading a prompt's passages together) at weight 1 (better in 5 of 5 folds) | 0.711 | | 0.649 |
+| The 0.649 blend plus the group reader after a second round on unseen pool passages, at weight 2 (better in 4 of 5 folds) | 0.720 | | |
 
 Balanced accuracy, mean of 5 prompt-grouped folds; the standard deviation across folds is 0.01–0.03.
 Random guessing scores 0.056.
@@ -322,7 +323,20 @@ third round can leave them out too. GPU, Qwen 3 8B, the open pool and the output
 
 It trained on 97,163 pool passages in 46,948 chunks, 18% of the passages read alone, for 441 minutes.
 On `train.csv` the reader went from 0.552 to 0.591 reading each passage alone, from 0.581 to 0.626 in
-clustered prompt groups and from 0.575 to 0.632 in groups of at most 5. Not tested in the blend yet.
+clustered prompt groups and from 0.575 to 0.632 in groups of at most 5.
+
+In the blend the gain is much smaller than the reader's own. Added to the 0.649 blend at weight 2,
+read in groups of at most 5 (`SavedGroupReader(..., small=5)`), it lifts `train.csv` from 0.711 to
+0.720, better in 4 of 5 folds, with 89 passages fixed and 65 broken. Weights 1.5 to 3 land between
+0.718 and 0.720, and replacing the first-round reader instead of joining it gives 0.719 to 0.721. The
+largest changes are claude-fable-5 (recall 0.47 to 0.54) and gpt-5.6-terra (0.70 to 0.75) up, and
+gpt-5.6-sol (0.57 to 0.51) and glm-5.3 (0.70 to 0.66) down. So most of what the reader learned in its
+second round the blend already had from its other members. Averaging the reader's two group readings
+does not help it (0.631), and the reader alone, centred at alpha 0.5, scores 0.654.
+
+`submission_pool_glm_prefix_qwen8b_tuned_group2_centred_blend.ipynb` is the 0.649 blend plus this
+reader. Needs GPU T4 x2 and the 0.649 notebook's inputs plus the output of
+`ntl-train-qwen8b-group-pool2`. Not submitted yet.
 
 `python -m src.predict --model tfidf_style_blend --assign` does the
 same locally.

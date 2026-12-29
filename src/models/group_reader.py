@@ -35,6 +35,19 @@ def balanced_chunks(members, size):
     return [[int(i) for i in part] for part in np.array_split(members, n_chunks)] if members else []
 
 
+def split_groups(groups, size, seed=0):
+    """Cut every group at random into groups of at most `size`; returns new group ids."""
+    rng = np.random.default_rng(seed)
+    out = np.zeros(len(groups), dtype=int)
+    next_id = 0
+    for group in np.unique(groups):
+        members = rng.permutation(np.where(groups == group)[0])
+        for part in balanced_chunks(members, size):
+            out[part] = next_id
+            next_id += 1
+    return out
+
+
 def span_pool(hidden, spans):
     """Mean token vector of each passage: `spans` rows are (sequence, first token, one past the last)."""
     import torch
@@ -174,17 +187,24 @@ class SavedGroupReader(SavedEncoder):
     together. The test set has no prompt ids, so the groups are a guess: a
     passage put in the wrong group is read next to passages of another prompt.
     On train.csv the clustered groups score 0.581 against 0.552 read alone.
+
+    `small` cuts every clustered group at random into groups of at most that
+    many passages before reading (split_groups), so a passage is read with
+    two or three others of its prompt, as most were in training.
     """
 
-    def __init__(self, name="qwen8b_group_pool", threshold=0.90):
+    def __init__(self, name="qwen8b_group_pool", threshold=0.90, small=None):
         super().__init__(name)
         self.threshold = threshold
+        self.small = small
 
     def predict_proba(self, texts):
         texts = list(texts)
         groups = cluster_prompts(texts, threshold=self.threshold)
         sizes = np.bincount(groups)
         print(f"group reader: {len(sizes)} prompt groups, {(sizes == 1).sum()} passages read alone", flush=True)
+        if self.small:
+            groups = split_groups(groups, self.small)
         model = load_group_reader(self.folder_)
         try:
             return model.predict_proba(texts, groups)

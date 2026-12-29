@@ -338,6 +338,18 @@ does not help it (0.631), and the reader alone, centred at alpha 0.5, scores 0.6
 reader. Needs GPU T4 x2 and the 0.649 notebook's inputs plus the output of
 `ntl-train-qwen8b-group-pool2`. Not submitted yet.
 
+`train_qwen8b_group_host.ipynb` gives the group reader a last round on `train.csv` itself
+(`src/host_round.py`). The group reader has only seen the open pool, and for some models the pool is
+not like the host's text: the pool-trained readers take 26 to 69 of the host's 150 glm-5.3 passages
+for claude-fable-5, against 13 and 22 for the two small models trained on `train.csv`. The same step
+took the single-passage 8B from 0.567 to 0.586 (`train_qwen8b_lora_tuned.ipynb`), which added 0.003 to
+the blend, so the gain expected here is small. The round reads `train.csv` three times, each time cut
+into new chunks of one prompt's passages, mixed with 60 unseen pool passages per model, at the
+learning rate that was better for the single-passage 8B (5e-5). It runs six times: five on four
+fifths of the prompts, each copy scoring the fifth it did not see, and once on all of `train.csv`
+for a submission. GPU, Qwen 3 8B, the open pool and the output of `ntl-train-qwen8b-group-pool2`
+attached; about 4 hours. Not run yet.
+
 `python -m src.predict --model tfidf_style_blend --assign` does the
 same locally.
 

@@ -578,3 +578,75 @@ def test_group_encoder_continues_on_unseen_passages(tmp_path, monkeypatch):
     same = build(start_from=str(tmp_path / "round2"), epochs=0)
     same.fit(texts, np.array([LABEL_TO_ID[m] for m in pool.set_index("text").loc[texts, "model"]]), chunks)
     assert np.allclose(same.predict_proba(df["text"], groups), saved, atol=1e-5)
+
+
+def test_host_round_scores_every_passage_with_a_reader_that_did_not_see_its_prompt(tmp_path, monkeypatch):
+    """The last round on train.csv: five fold copies give held-out predictions, a sixth is saved."""
+    pytest.importorskip("torch")
+    import transformers
+
+    import src.group_encoder as first_rounds
+    import src.host_round as experiment
+    import src.models.transformer as transformer
+    from src.data import make_folds
+    from src.models.group_reader import GroupReader, load_group_reader
+    from src.pool import PROMPT, REASONING, text_keys
+
+    chunks = experiment.random_chunks(np.repeat(["a", "b", "c"], [18, 5, 1]), 4, np.random.default_rng(0))
+    assert sorted(i for chunk in chunks for i in chunk) == list(range(24)) and max(map(len, chunks)) <= 4
+    prompt_of = np.repeat([0, 1, 2], [18, 5, 1])
+    assert all(len(set(prompt_of[chunk])) == 1 for chunk in chunks)
+
+    monkeypatch.setattr(transformer, "pick_device", lambda: "cpu")
+    monkeypatch.setattr(transformers.AutoTokenizer, "from_pretrained", transformers.PreTrainedTokenizerFast.from_pretrained)
+    df = synthetic_train(n_prompts=5)
+    pool = synthetic_train(n_prompts=20, seed=1)[["text", "model", "prompt_id"]]
+    pool = pool.rename(columns={"prompt_id": PROMPT}).assign(match_weight=1.0)
+    pool[REASONING] = "high"
+    pool.to_parquet(tmp_path / "ntl_open_pool.parquet")
+    words = {word for text in [*pool["text"], *df["text"]] for word in text.split()}
+    base = tiny_language_model(tmp_path / "tiny", words)
+    monkeypatch.setenv("NTL_POOL_FILE", str(tmp_path / "ntl_open_pool.parquet"))
+    for module in (first_rounds, experiment):
+        monkeypatch.setattr(module, "load_train", lambda _: df)
+        monkeypatch.setattr(module, "find_data_dir", lambda: "unused")
+    monkeypatch.setattr(transformer, "find_saved_encoder", lambda name: tmp_path / name)
+    trained_on = []
+
+    def build(**settings):
+        settings = {k: v for k, v in settings.items() if k in ("start_from", "head_lr_factor")}
+        model = GroupReader(base, **{"epochs": 1, "lr": 1e-2, "batch_size": 4, "max_length": 64, "lora_rank": 4,
+                                     "group_size": 4, **settings})  # fmt: skip
+        fit = model.fit
+        model.fit = lambda texts, y, chunks: (trained_on.append((list(texts), chunks, settings)), fit(texts, y, chunks))[1]
+        return model
+
+    first_rounds.main(tmp_path, per_label=6, name="pool_round", build=build)
+    seen_in_pool = set(np.load(tmp_path / "pool_round" / first_rounds.USED_FILE))
+    table = experiment.main(tmp_path, name="host", start="pool_round", build=build, passes=2, pool_per_label=2)
+
+    folds = make_folds(df)
+    rounds = trained_on[1:]
+    assert len(rounds) == 6 and all(s["start_from"] == str(tmp_path / "pool_round") for _, _, s in rounds)
+    host_texts = set(df["text"])
+    for fold, (texts, chunks, _) in enumerate(rounds[:5]):
+        held_out = set(df["text"][folds == fold])
+        used = [text for text in texts if text in host_texts]
+        assert not held_out & set(used)  # the copy that scores a fold never trains on its prompts
+        assert sorted(used) == sorted(2 * list(df["text"][folds != fold]))  # every other passage, twice
+        mixed_in = [text for text in texts if text not in host_texts]
+        assert len(mixed_in) == 2 * len(LABELS) and not seen_in_pool & set(text_keys(mixed_in))
+        assert sorted(i for chunk in chunks for i in chunk) == list(range(len(texts)))
+        first_pass, second_pass = ({tuple(sorted(texts[i] for i in chunk)) for chunk in chunks
+                                    if all(lo <= i < lo + len(used) // 2 for i in chunk)} for lo in (0, len(used) // 2))  # fmt: skip
+        assert first_pass != second_pass  # new neighbours on the second reading
+    assert sorted(t for t in rounds[5][0] if t in host_texts) == sorted(2 * list(df["text"]))
+
+    assert set(table["reading"]) == {"alone", "groups", "small"} and len(table) == 3 * 6
+    for suffix in ("", "_alone", "_small"):
+        probs = np.load(tmp_path / f"probs_host{suffix}.npy")
+        assert probs.shape == (len(df), len(LABELS)) and np.allclose(probs.sum(axis=1), 1, atol=1e-4)
+    saved = load_group_reader(tmp_path / "host", base=base)
+    assert saved.predict_proba(df["text"][:4], np.zeros(4, dtype=int)).shape == (4, len(LABELS))
+    kept = set(np.load(tmp_path / "host" / first_rounds.USED_FILE))
+    assert seen_in_pool < kept and len(kept) == len(seen_in_pool) + 2 * len(LABELS)

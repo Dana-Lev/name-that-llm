@@ -42,6 +42,7 @@ SOURCES = [
     "src/train_finetune.py",
     "src/models/group_reader.py",
     "src/group_encoder.py",
+    "src/host_round.py",
     "src/models/family_model.py",
     "src/family_experiment.py",
     "src/segrun/segio.py",
@@ -291,6 +292,17 @@ EXPERIMENTS = {
         "a model for later submissions: do not submit it.",
         'from src.group_encoder import main\n\n'
         'table = main(name="qwen8b_group_pool2", start="qwen8b_group_pool", per_label=5500)\ntable',
+    ),
+    # Needs a GPU session, Qwen 3 8B, the open pool and the output of ntl-train-qwen8b-group-pool2
+    # attached. About 4 hours: five fold copies and one on all of train.csv.
+    "train_qwen8b_group_host.ipynb": (
+        "a last round of the group reader, on train.csv itself",
+        "then continue the group reader of `train_qwen8b_group_pool2.ipynb` on `train.csv`, read "
+        "three times in new chunks of one prompt's passages and mixed with a few open-pool "
+        "passages it has not seen: five times on four fifths of the prompts, each copy scoring "
+        "the fifth it did not see, then once on all of `train.csv`, which is saved. This trains a "
+        "model for later submissions: do not submit it.",
+        "from src.host_round import main\n\ntable = main()\ntable",
     ),
     # Needs a GPU session, Qwen 3 8B and the output of ntl-train-qwen8b-lora-pool attached.
     # About 4 hours.

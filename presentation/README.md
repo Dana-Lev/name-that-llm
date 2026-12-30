@@ -30,8 +30,9 @@ usually does not, so open the pptx there rather than in Keynote or PowerPoint. T
 speaker notes: what to say is in the Hebrew script.
 
 The script on Overleaf: upload `script_he.tex` and `numbers.tex` to one project and choose Menu > Compiler >
-XeLaTeX. Off macOS the script falls back from Arial and Menlo to FreeSans and DejaVu Sans Mono, which come with
-TeX Live. To make one file to upload (New Project > Upload Project):
+XeLaTeX. The script is set in David CLM, a free Hebrew font from the Culmus project. Overleaf has it. To build
+locally, install it first: the four `DavidCLM-*.otf` files from the `culmus` package on CTAN, copied to
+`~/Library/Fonts` on a Mac. Without the font the build stops with an error. To make one file to upload (New Project > Upload Project):
 
 ```bash
 cd presentation && zip -j build/script_he_overleaf.zip script_he.tex numbers.tex

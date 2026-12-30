@@ -11,22 +11,15 @@
 \usepackage{polyglossia}
 \setmainlanguage{hebrew}
 \setotherlanguage{english}
-% Arial and Menlo where they are installed (macOS). Elsewhere, Overleaf included, FreeSans and DejaVu Sans Mono,
-% which come with TeX Live; FreeSans has Hebrew.
-\IfFontExistsTF{Arial}{%
-  \setmainfont{Arial}
-  \newfontfamily\hebrewfont[Script=Hebrew]{Arial}
-  \newfontfamily\hebrewfonttt[Script=Hebrew]{Arial}
-  \newfontfamily\englishfont{Arial}
-}{%
-  \newcommand{\FreeSansFiles}{Extension=.otf,UprightFont=*,BoldFont=*Bold,ItalicFont=*Oblique,BoldItalicFont=*BoldOblique}
-  \setmainfont{FreeSans}[\FreeSansFiles]
-  \newfontfamily\hebrewfont{FreeSans}[Script=Hebrew,\FreeSansFiles]
-  \newfontfamily\hebrewfonttt{FreeSans}[Script=Hebrew,\FreeSansFiles]
-  \newfontfamily\englishfont{FreeSans}[\FreeSansFiles]
-}
-\IfFontExistsTF{Menlo}{\setmonofont{Menlo}[Scale=0.82]}{\setmonofont{DejaVuSansMono}[Scale=0.82,Extension=.ttf,
-  UprightFont=*,BoldFont=*-Bold,ItalicFont=*-Oblique,BoldItalicFont=*-BoldOblique]}
+% The font is David CLM (Culmus project, free). Overleaf has it; on another machine install it first, or the
+% build stops with "The font David CLM cannot be found". It has no bullet, middle dot or e-acute, so those three
+% come from FreeSerif, which comes with TeX Live.
+\setmainfont{David CLM}
+\IfFontExistsTF{FreeSerif}{\newfontfamily\symbolfont{FreeSerif}}{\newfontfamily\symbolfont{FreeSerif}[Extension=.otf]}
+\usepackage{newunicodechar}
+\newunicodechar{·}{{\symbolfont\char"00B7}}
+\newunicodechar{é}{{\symbolfont\char"00E9}}
+\renewcommand{\textbullet}{{\symbolfont\char"2022}}
 
 % The right-to-left table code in TeX Live 2026 (Overleaf) calls a command that the array package no longer
 % defines. Without this line every tabular gives "Undefined control sequence".

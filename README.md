@@ -91,8 +91,8 @@ fold, saves out-of-fold probabilities to `oof/`, and appends rows to `experiment
 | Qwen 3 14B, first 24 layers read from 5 of them, LoRA-tuned on the open pool only (scored on all of train.csv) | 0.570 | | |
 | The alpha 0.5 centred blend plus the LoRA Qwen 3 14B at weight 1 (better in 5 of 5 folds) | 0.714 | | 0.633 |
 | The alpha 0.5 centred blend plus the group reader (Qwen 3 8B reading a prompt's passages together) at weight 1 (better in 5 of 5 folds) | 0.711 | | 0.649 |
-| The 0.649 blend plus the group reader after a second round on unseen pool passages, at weight 2 (better in 4 of 5 folds) | 0.720 | | |
-| The round 2 blend plus the group reader after a last round on `train.csv`, the two later readers at weight 1 each (better in 4 of 5 folds, inside the noise) | 0.725 | | |
+| The 0.649 blend plus the group reader after a second round on unseen pool passages, at weight 2 (better in 4 of 5 folds) | 0.720 | | 0.649 |
+| The round 2 blend plus the group reader after a last round on `train.csv`, the two later readers at weight 1 each (better in 4 of 5 folds, inside the noise) | 0.725 | | 0.649 |
 
 Balanced accuracy, mean of 5 prompt-grouped folds; the standard deviation across folds is 0.01–0.03.
 Random guessing scores 0.056.
@@ -337,7 +337,8 @@ does not help it (0.631), and the reader alone, centred at alpha 0.5, scores 0.6
 
 `submission_pool_glm_prefix_qwen8b_tuned_group2_centred_blend.ipynb` is the 0.649 blend plus this
 reader. Needs GPU T4 x2 and the 0.649 notebook's inputs plus the output of
-`ntl-train-qwen8b-group-pool2`. Submitted on 2026-12-30; the public score is not in yet.
+`ntl-train-qwen8b-group-pool2`. Submitted on 2026-12-30: 0.649 on the public leaderboard, the same as
+without the second round.
 
 `train_qwen8b_group_host.ipynb` gives the group reader a last round on `train.csv` itself
 (`src/host_round.py`). The group reader has only seen the open pool, and for some models the pool is
@@ -361,7 +362,8 @@ gain is inside the noise. In place of the round 2 reader it scores 0.719 to 0.72
 `submission_pool_glm_prefix_qwen8b_tuned_group_host_centred_blend.ipynb` is that blend: the three
 group readers at weight 1 each, the last one read in the clustered groups as they are. Needs GPU
 T4 x2 and the round 2 notebook's inputs plus the output of `ntl-train-qwen8b-group-host`.
-Submitted on 2026-12-30; the public score is not in yet.
+Submitted on 2026-12-30: 0.649 on the public leaderboard again. The two later rounds added 0.009 and
+0.005 locally and nothing publicly, so more rounds of this reader are not what moves the score.
 
 `python -m src.predict --model tfidf_style_blend --assign` does the
 same locally.

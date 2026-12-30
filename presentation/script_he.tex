@@ -28,6 +28,9 @@
 \IfFontExistsTF{Menlo}{\setmonofont{Menlo}[Scale=0.82]}{\setmonofont{DejaVuSansMono}[Scale=0.82,Extension=.ttf,
   UprightFont=*,BoldFont=*-Bold,ItalicFont=*-Oblique,BoldItalicFont=*-BoldOblique]}
 
+% The right-to-left table code in TeX Live 2026 (Overleaf) calls a command that the array package no longer
+% defines. Without this line every tabular gives "Undefined control sequence".
+\providecommand{\UseMathForPositioningText}{}
 \input{numbers.tex}
 
 \definecolor{accent}{HTML}{257DE0}

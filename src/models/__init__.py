@@ -395,6 +395,50 @@ def build_pool_glm_prefix_qwen8b_tuned_group2_centred_blend():
     its second round, the blend 0.009: most of what it learned the blend already had."""
     return PromptCentred(build_pool_glm_prefix_qwen8b_tuned_group2_blend, alpha=0.5)
 
+
+def load_qwen8b_group_host():
+    """The group reader after a last round on train.csv itself (train_qwen8b_group_host.ipynb,
+    src/host_round.py). Read in the clustered prompt groups as they are, its best reading:
+    0.635 on train.csv by copies that did not see the prompt, against 0.629 in groups of at
+    most 5, 0.608 alone, and 0.626 for the second-round reader read the same way."""
+    from src.models.group_reader import SavedGroupReader
+
+    return SavedGroupReader("qwen8b_group_host")
+
+
+def build_pool_qwen8b_group_host_large_blend():
+    """build_pool_qwen8b_group2_large_blend with the second-round reader at weight 1 instead
+    of 2 and the train.csv-round reader added at weight 1."""
+    return LogProbBlend(
+        [
+            (build_pool_tfidf_logreg, 1.0),
+            (build_style_logreg, 0.5),
+            (load_deberta_pool_large, 1.0),
+            (load_deberta_pool_big, 0.5),
+            (build_llm_logreg, 0.5),
+            (load_qwen8b_lora_tuned, 1.0),
+            (load_qwen8b_group_pool, 1.0),
+            (load_qwen8b_group_pool2, 1.0),
+            (load_qwen8b_group_host, 1.0),
+        ]
+    )
+
+
+def build_pool_glm_prefix_qwen8b_tuned_group_host_blend():
+    """The second-round blend before centring, with the train.csv-round group reader added.
+    Needs that blend's inputs plus the output of ntl-train-qwen8b-group-host."""
+    return TwoPrefixGLMBlend(build_pool_qwen8b_group_host_large_blend)
+
+
+def build_pool_glm_prefix_qwen8b_tuned_group_host_centred_blend():
+    """As above, centred within prompt groups at alpha 0.5. 0.725 on train.csv against 0.720
+    for the second-round blend, better in 4 of 5 folds; 0.723 with the weights picked on the
+    other folds. It changes 2.8% of the predictions (35 passages fixed, 21 broken), so the
+    gain is inside the noise. The three group readers are rounds of one model, so they share
+    most of what they know: with the train.csv reader in place of the second-round one the
+    blend scores 0.719 to 0.722."""
+    return PromptCentred(build_pool_glm_prefix_qwen8b_tuned_group_host_blend, alpha=0.5)
+
 MODELS = {
     "tfidf_logreg": build_tfidf_logreg,
     "style_logreg": build_style_logreg,
@@ -435,6 +479,9 @@ MODELS = {
     "qwen8b_group_pool2": load_qwen8b_group_pool2,
     "pool_glm_prefix_qwen8b_tuned_group2_blend": build_pool_glm_prefix_qwen8b_tuned_group2_blend,
     "pool_glm_prefix_qwen8b_tuned_group2_centred_blend": build_pool_glm_prefix_qwen8b_tuned_group2_centred_blend,
+    "qwen8b_group_host": load_qwen8b_group_host,
+    "pool_glm_prefix_qwen8b_tuned_group_host_blend": build_pool_glm_prefix_qwen8b_tuned_group_host_blend,
+    "pool_glm_prefix_qwen8b_tuned_group_host_centred_blend": build_pool_glm_prefix_qwen8b_tuned_group_host_centred_blend,
 }
 
 # Kaggle inputs each model needs besides the competition data (see
@@ -502,6 +549,11 @@ INPUTS["pool_glm_prefix_qwen8b_tuned_group2_blend"] = (
     *INPUTS["pool_glm_prefix_qwen8b_tuned_group_blend"], "encoder:qwen8b_group_pool2",
 )
 INPUTS["pool_glm_prefix_qwen8b_tuned_group2_centred_blend"] = INPUTS["pool_glm_prefix_qwen8b_tuned_group2_blend"]
+INPUTS["qwen8b_group_host"] = ("llm:8b", "encoder:qwen8b_group_host")
+INPUTS["pool_glm_prefix_qwen8b_tuned_group_host_blend"] = (
+    *INPUTS["pool_glm_prefix_qwen8b_tuned_group2_blend"], "encoder:qwen8b_group_host",
+)
+INPUTS["pool_glm_prefix_qwen8b_tuned_group_host_centred_blend"] = INPUTS["pool_glm_prefix_qwen8b_tuned_group_host_blend"]
 
 # Models too heavy for a quick test: they fine-tune or run a pretrained
 # network, or train on the open pool. Run them on Kaggle.
@@ -542,4 +594,7 @@ NEURAL = {
     "qwen8b_group_pool2",
     "pool_glm_prefix_qwen8b_tuned_group2_blend",
     "pool_glm_prefix_qwen8b_tuned_group2_centred_blend",
+    "qwen8b_group_host",
+    "pool_glm_prefix_qwen8b_tuned_group_host_blend",
+    "pool_glm_prefix_qwen8b_tuned_group_host_centred_blend",
 }

@@ -92,6 +92,7 @@ fold, saves out-of-fold probabilities to `oof/`, and appends rows to `experiment
 | The alpha 0.5 centred blend plus the LoRA Qwen 3 14B at weight 1 (better in 5 of 5 folds) | 0.714 | | 0.633 |
 | The alpha 0.5 centred blend plus the group reader (Qwen 3 8B reading a prompt's passages together) at weight 1 (better in 5 of 5 folds) | 0.711 | | 0.649 |
 | The 0.649 blend plus the group reader after a second round on unseen pool passages, at weight 2 (better in 4 of 5 folds) | 0.720 | | |
+| The round 2 blend plus the group reader after a last round on `train.csv`, the two later readers at weight 1 each (better in 4 of 5 folds, inside the noise) | 0.725 | | |
 
 Balanced accuracy, mean of 5 prompt-grouped folds; the standard deviation across folds is 0.01–0.03.
 Random guessing scores 0.056.
@@ -355,8 +356,12 @@ copies that did not see the prompt, the reader goes from 0.591 to 0.608 read alo
 round 1 and round 2 readers, with round 2 and this reader at weight 1 each, 0.725 against 0.720 for
 the submitted blend, better in 3 or 4 of 5 folds depending on the reading; with the weights picked
 on the other folds, 0.723. It fixes 35 passages and breaks 21 (2.8% of predictions change), so the
-gain is inside the noise. In place of the round 2 reader it scores 0.719 to 0.722. No submission
-notebook yet.
+gain is inside the noise. In place of the round 2 reader it scores 0.719 to 0.722.
+
+`submission_pool_glm_prefix_qwen8b_tuned_group_host_centred_blend.ipynb` is that blend: the three
+group readers at weight 1 each, the last one read in the clustered groups as they are. Needs GPU
+T4 x2 and the round 2 notebook's inputs plus the output of `ntl-train-qwen8b-group-host`. Not
+submitted yet.
 
 `python -m src.predict --model tfidf_style_blend --assign` does the
 same locally.

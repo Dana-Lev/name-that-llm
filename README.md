@@ -351,7 +351,12 @@ for a submission. GPU, Qwen 3 8B, the open pool and the output of `ntl-train-qwe
 attached. It ran on 2026-12-30 in 5.1 GPU hours (306 minutes of training). Scored by the five
 copies that did not see the prompt, the reader goes from 0.591 to 0.608 read alone and from 0.626 to
 0.635 read in clustered groups, and stays where it was in groups of at most 5 (0.629 against
-0.632). That is the small gain the single-passage 8B also got. Not tested in the blend yet.
+0.632). That is the small gain the single-passage 8B also got. In the blend (local, 2026-12-30): next to the
+round 1 and round 2 readers, with round 2 and this reader at weight 1 each, 0.725 against 0.720 for
+the submitted blend, better in 3 or 4 of 5 folds depending on the reading; with the weights picked
+on the other folds, 0.723. It fixes 35 passages and breaks 21 (2.8% of predictions change), so the
+gain is inside the noise. In place of the round 2 reader it scores 0.719 to 0.722. No submission
+notebook yet.
 
 `python -m src.predict --model tfidf_style_blend --assign` does the
 same locally.

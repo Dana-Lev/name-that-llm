@@ -360,8 +360,8 @@ gain is inside the noise. In place of the round 2 reader it scores 0.719 to 0.72
 
 `submission_pool_glm_prefix_qwen8b_tuned_group_host_centred_blend.ipynb` is that blend: the three
 group readers at weight 1 each, the last one read in the clustered groups as they are. Needs GPU
-T4 x2 and the round 2 notebook's inputs plus the output of `ntl-train-qwen8b-group-host`. Not
-submitted yet.
+T4 x2 and the round 2 notebook's inputs plus the output of `ntl-train-qwen8b-group-host`.
+Submitted on 2026-12-30; the public score is not in yet.
 
 `python -m src.predict --model tfidf_style_blend --assign` does the
 same locally.

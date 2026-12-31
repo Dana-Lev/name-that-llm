@@ -8,7 +8,13 @@ before, to see what limits the speed: one stream, many streams in one file
 (what the reader does), several files in one input folder, or several input
 folders at once. It also prints how the input folders are mounted.
 
-CPU session, no GPU needed; any parts of andy2709/kimi-k3-int3-t4 attached.
+On a CPU session the reader's pattern holds about 0.85 GB/s. On a GPU session
+(where the reader has to run) main() first times the reader's own reading
+code, src/kimi_k3's Store, on one layer's experts without running the model,
+alone and then while both GPUs and two threads are kept busy, to tell a slow
+session from reads slowed down by the model's work beside them.
+
+Any session; all parts of andy2709/kimi-k3-int3-t4 attached. About 8 minutes.
 """
 
 import os
@@ -64,7 +70,65 @@ def whole(path, piece=PIECE):
     return pieces(path, 0, os.path.getsize(path), piece)
 
 
-def main(seconds=30, windows=10):
+def keep_gpus_busy(stop):
+    """One thread per GPU multiplying matrices and copying 256 MB from memory to the GPU, as
+    the reader does with every group of experts, until `stop` is set."""
+    import torch
+
+    def work(device):
+        x = torch.randn(4096, 4096, device=device, dtype=torch.float16)
+        host = torch.empty(256 << 20, dtype=torch.uint8)
+        while not stop.is_set():
+            (x @ x).float().abs().max().item()
+            host.to(device)
+
+    threads = [threading.Thread(target=work, args=(f"cuda:{i}",), daemon=True) for i in range(torch.cuda.device_count())]
+    for thread in threads:
+        thread.start()
+    return threads
+
+
+def reader_store(seconds=60, layers=(40, 44), root="/kaggle/input"):
+    """The reader's own Store reading the experts of one layer, 16 at a time, for `seconds`:
+    alone on the first layer, then on the second with the GPUs kept busy. Returns the GB/s of
+    each (bytes over the time spent inside its reads) and the files it touched."""
+    import json
+    import sys
+
+    sys.path.insert(0, str(Path(__file__).parent / "kimi_k3"))
+    import kimi_reader as kr
+    import torch
+
+    roots = sorted({str(path.parent) for path in Path(root).rglob("model-*-of-00094.safetensors")})
+    config = next(Path(r) / "config.json" for r in roots if (Path(r) / "config.json").exists())
+    cfg = kr.Cfg(json.loads(config.read_text())["text_config"])
+    results, touched = {}, set()
+    for layer, busy in zip(layers, (False, True)):
+        if busy and not torch.cuda.is_available():
+            print("no GPU in this session: the busy test is skipped", flush=True)
+            break
+        while not cfg.is_moe(layer):
+            layer += 1
+        store = kr.Store(roots, threads=32, piece_mb=8, many=True)
+        stop = threading.Event()
+        threads = keep_gpus_busy(stop) if busy else []
+        started = time.time()
+        for _, items in kr.layer_plan(store, cfg, layer, 16)[1:]:
+            touched.update(store.loc[name][0] for name, _ in items)
+            store.get_many(items)
+            if time.time() - started > seconds:
+                break
+        stop.set()
+        for thread in threads:
+            thread.join()
+        name = f"the reader's Store, layer {layer}'s experts, {'GPUs busy' if busy else 'alone'}"
+        results[name] = store.bytes / 1e9 / max(store.secs, 1e-9)
+        print(f"{name}: {results[name]:.3f} GB/s ({store.bytes / 1e9:.1f} GB in {store.secs:.0f} s of reads, "
+              f"{time.time() - started:.0f} s in all)", flush=True)  # fmt: skip
+    return results, touched
+
+
+def main(seconds=30, windows=5):
     """Short tests of a few read patterns, then the reader's pattern for `windows` x `seconds`
     on end, since a pass of the reader reads for hours: a speed that holds for a few seconds
     may not hold."""
@@ -75,14 +139,18 @@ def main(seconds=30, windows=10):
         print(f"{len(folder)} files: {mount.stdout.strip()[:110]}", flush=True)
     print(subprocess.run(["sh", "-c", "nvidia-smi -L 2>/dev/null | head -2; free -g | head -2"], capture_output=True, text=True).stdout.strip(), flush=True)  # fmt: skip
 
-    big = [path for folder in folders for path in folder if os.path.getsize(path) > 4 << 30]
+    try:
+        results, touched = reader_store()
+    except Exception as error:  # the plain reads below still tell what the session can do
+        print(f"the reader's Store could not be timed: {error!r}", flush=True)
+        results, touched = {}, set()
+    big = [path for folder in folders for path in folder if os.path.getsize(path) > 4 << 30 and path not in touched]
     fresh = iter(big)  # every test reads files no earlier test has read
     tests = [
         ("one stream, one file", [(next(fresh), 0, 1 << 40)], 1),
         ("4 streams in one file, 8 MB pieces", whole(next(fresh)), 4),
         ("8 files of several folders, one stream each", [(path, 0, 1 << 40) for path in big[-8:]], 8),
     ]
-    results = {}
     for name, jobs, threads in tests:
         results[name] = timed_read(jobs, threads, seconds)
         print(f"{name}: {results[name]:.3f} GB/s", flush=True)

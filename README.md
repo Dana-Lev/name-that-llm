@@ -465,10 +465,37 @@ then timed plain reads of the same files on a CPU session, on bytes not read bef
 So the weights (NFS mounts) can be read at about 0.85 GB/s, a pass in about 25 minutes, and the
 0.05 GB/s belongs to that GPU session, not to the files or the reader. Our GLM runs load at about
 the speed of one stream (118 GB of Flash in 2,054 seconds, 0.06 GB/s), so they say nothing about
-it. Still open: the same measurement on a GPU session (Kaggle runs two at a time, and two were
-running), and whether the slow session was a one-off.
+it.
 
-**Retraining on the larger pool (running).** The open pool has grown from 226,000 to 483,000
+The same measurement on a GPU T4 x2 session settled it. There the files come from another
+file server (192.168.5.2; the CPU session's were on 192.168.14.2) and everything is slow:
+
+| Pattern, GPU session | GB/s |
+|---|---|
+| one stream | 0.014 |
+| 4 streams in one file | 0.038 |
+| 8 files, one stream each | 0.041 |
+| 32 streams, 8 MB pieces (what the reader does), 2 minutes on end | 0.039 to 0.040 |
+| the reader's own reading code on one layer's experts, nothing else running | 0.041 |
+| the same with both GPUs kept busy | 0.039 |
+
+One stream is 15 times slower than on the CPU session, and more streams stop helping at 0.04
+GB/s, whatever the pattern: that is a ceiling on what the session gets from the file server, not
+something the reader does wrong (keeping the GPUs busy beside the reads changes nothing either).
+It was there in both of our GPU sessions that read these files, and our GLM runs have always
+loaded at about that speed too (0.06 GB/s). At 0.04 GB/s the 1.19 TB of a Kimi-K3 pass take 7.5
+hours, so on the sessions we get the Kimi step cannot run inside a 9-hour submission. We cannot
+see how fast the hidden run of a submission reads.
+
+**The reader itself is right (2026-12-31).** The check did finish, after 7.5 hours (one pass,
+26,818 seconds, 23,445 of them waiting for the files): all 800 passages scored, and every
+feature agrees with the one computed from Oak's published per-token scores of the same
+passages, correlation 0.988 (the 90th percentile of the token log-probabilities) to 1.000, mean
+log-probability 0.9996. So the classifier fitted on the published scores can be used on what our
+reader writes. Without the waiting the pass spent about 40 minutes computing; with reads at the
+CPU session's speed a pass would take about an hour.
+
+**Retraining on the larger pool.** The open pool has grown from 226,000 to 483,000
 passages since the pool models were trained, and now carries a weight `w` (how host-like a passage
 is, times a source and a panel weight) and flags. Our readers already drew their samples with its
 `match_weight`; what is new is `w`, the flags, and the half of the pool no pool-trained member has
@@ -484,6 +511,9 @@ Result of that fit (5.1 hours on CPU): fitted on the
 pool alone, the sample drawn with `w` scores 0.505 on `train.csv` against 0.495 for the sample
 drawn as before, both on the 483,000-passage pool (our stored scores from the older pool: 0.485).
 Both models are saved.
+The DeBERTa run took 7.9 hours (two epochs, training loss 1.61 then 1.09) and scores 0.5917 on
+`train.csv`, which it never saw, against 0.5583 for the large DeBERTa in the 0.649 blend. What
+it adds inside the blend is not tested yet.
 
 **Two samples of the pool, averaged (2026-12-31).** In the 0.649 blend neither sample is better
 than the other: 0.7095 and 0.7084 on `train.csv` after the GLM step and centring, against 0.7109

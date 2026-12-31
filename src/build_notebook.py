@@ -407,12 +407,13 @@ EXPERIMENTS = {
         "This is a check before a submission relies on the reader: do not submit it.",
         "from src.kimi_reader_check import main\n\ntable = main()",
     ),
-    # CPU session; parts of the Kaggle model andy2709/kimi-k3-int3-t4 attached. About 6 minutes.
+    # CPU or GPU T4 x2 session; all parts of the Kaggle model andy2709/kimi-k3-int3-t4 attached. About 8 minutes.
     "experiment_read_speed.ipynb": (
         "how fast a session reads the Kimi-K3 weights",
-        "then time plain reads of the Kimi-K3 weight files in a few patterns (one stream, many "
-        "streams in one file, several files, several input folders), since the Kimi reader's "
-        "pass takes as long as its reads. A measurement: do not submit it.",
+        "then time the Kimi reader's own reading code on one layer, alone and with the GPUs "
+        "kept busy, and plain reads of the Kimi-K3 weight files in a few patterns (one stream, "
+        "many streams in one file, several files), since the Kimi reader's pass takes as long "
+        "as its reads. A measurement: do not submit it.",
         "from src.read_speed import main\n\nresults = main()",
     ),
     "fit_pool_tfidf.ipynb": (

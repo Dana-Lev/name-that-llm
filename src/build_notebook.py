@@ -58,6 +58,7 @@ SOURCES = [
     "src/kimi_k3/kimi_prefix.txt",
     "src/features/kimi.py",
     "src/kimi_reader_check.py",
+    "src/read_speed.py",
     "src/glm_experiment.py",
     "src/models/class_lm.py",
     "src/class_lm_experiment.py",
@@ -405,6 +406,14 @@ EXPERIMENTS = {
         "Oak's published per-token scores, which the stored kimi-k3 classifier was fitted on. "
         "This is a check before a submission relies on the reader: do not submit it.",
         "from src.kimi_reader_check import main\n\ntable = main()",
+    ),
+    # CPU session; parts of the Kaggle model andy2709/kimi-k3-int3-t4 attached. About 6 minutes.
+    "experiment_read_speed.ipynb": (
+        "how fast a session reads the Kimi-K3 weights",
+        "then time plain reads of the Kimi-K3 weight files in a few patterns (one stream, many "
+        "streams in one file, several files, several input folders), since the Kimi reader's "
+        "pass takes as long as its reads. A measurement: do not submit it.",
+        "from src.read_speed import main\n\nresults = main()",
     ),
     "fit_pool_tfidf.ipynb": (
         "the pool TF-IDF model, fitted ahead of the submissions",

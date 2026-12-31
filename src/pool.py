@@ -57,20 +57,49 @@ def load_pool(path=None, extra_columns=()):
     return pool
 
 
-def sample_pool(pool, per_label, matched=False, seed=0):
+def sample_pool(pool, per_label, matched=False, seed=0, weight=None):
     """At most `per_label` passages of each model.
 
     matched=True draws with the pool's `match_weight`, which favours passages
     whose punctuation and length look like the real ones of that model.
+    `weight` names another column to draw with instead, such as `w`, the
+    pool's own overall weight (match_weight x source x panel weights); the
+    pool must be loaded with that column.
     """
+    column = weight or ("match_weight" if matched else None)
     parts = []
     for _, group in pool.groupby("label"):
         n = min(per_label, len(group))
-        weights = group["match_weight"].fillna(0) if matched else None
-        if matched and (weights > 0).sum() < n:
+        weights = group[column].fillna(0) if column else None
+        if column and (weights > 0).sum() < n:
             weights = None  # not enough weighted rows to draw from
         parts.append(group.sample(n, weights=weights, random_state=seed))
     return pd.concat(parts).reset_index(drop=True)
+
+
+def describe_pool(pool, few=12):
+    """Print what the pool file holds: every column, and the values of the ones with few of them.
+
+    The pool gains columns from version to version (weights, flags, how a
+    passage was generated); this shows them before code depends on them.
+    """
+    print(f"pool: {len(pool)} passages, {pool.shape[1]} columns", flush=True)
+    for column in pool.columns:
+        values = pool[column]
+        line = f"  {column} ({values.dtype}): {values.isna().mean():.0%} missing"
+        try:
+            distinct = values.nunique()
+        except TypeError:  # lists and other unhashable cells
+            print(f"{line}, e.g. {values.iloc[0]!r}"[:200], flush=True)
+            continue
+        if distinct <= few:
+            counts = values.value_counts(dropna=False).to_dict()
+            print(f"{line}; values {counts}"[:400], flush=True)
+        elif pd.api.types.is_numeric_dtype(values):
+            q = values.quantile([0, 0.25, 0.5, 0.75, 1]).round(3).tolist()
+            print(f"{line}; min, quartiles, max {q}; zero {(values == 0).mean():.0%}", flush=True)
+        else:
+            print(f"{line}; {distinct} distinct, e.g. {str(values.iloc[0])[:60]!r}", flush=True)
 
 
 def keep_real_kimi(pool, settings=("high",)):

@@ -38,6 +38,7 @@ SOURCES = [
     "src/llm_experiment.py",
     "src/pool_experiment.py",
     "src/kimi_experiment.py",
+    "src/pool_fit.py",
     "src/pool_encoder.py",
     "src/train_finetune.py",
     "src/models/group_reader.py",
@@ -362,6 +363,18 @@ EXPERIMENTS = {
         "and score them on `train.csv`. This is an experiment: do not submit it.",
         "from src.pool_experiment import main\n\ntable = main()\n"
         'table.pivot(index="variant", columns="model", values="score").round(4)',
+    ),
+    # CPU is enough. Needs the open pool dataset attached. Four TF-IDF fits on about 144,000
+    # passages each, two at a time: about 4 hours. Its output (the saved models) is an input of
+    # later submission notebooks.
+    "fit_pool_tfidf.ipynb": (
+        "the pool TF-IDF model, fitted ahead of the submissions",
+        "then print what the open pool holds, fit the pool TF-IDF model on `train.csv` plus "
+        "8,000 pool passages per model and save it, so a submission loads it instead of fitting "
+        "it for 94 minutes, and do the same with the sample drawn by the pool's own weight "
+        "`w`; both samples are also fitted without `train.csv` and scored on it. This fits "
+        "models for later submissions: do not submit it.",
+        "from src.pool_fit import main\n\ntable = main()\ntable.iloc[:, :3]",
     ),
     # CPU is enough. Needs the open pool dataset attached, version 14 or later (it has the
     # gen_reasoning column). Three TF-IDF fits on about 45,000 passages each.

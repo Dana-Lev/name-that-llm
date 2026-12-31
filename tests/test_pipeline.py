@@ -328,6 +328,39 @@ def test_kimi_experiment_prefers_the_passages_that_match(tmp_path, monkeypatch):
         experiment.main(tmp_path)
 
 
+def test_pool_fit_saves_a_model_a_submission_loads(tmp_path, monkeypatch):
+    """The saved TF-IDF predicts like one fitted in place; a missing file means fitting in place."""
+    import src.pool_fit as fit
+    from src.models.pool_model import PoolAugmented, SavedTfidf
+    from src.pool import sample_pool
+
+    df = synthetic_train(n_prompts=10)
+    pool = synthetic_train(n_prompts=12, seed=1)[["text", "model"]]
+    pool["match_weight"] = 1.0
+    pool["w"] = np.where(np.arange(len(pool)) // len(LABELS) % 2 == 0, 1.0, 0.0)  # every other prompt
+    pool.to_parquet(tmp_path / "ntl_open_pool.parquet")
+    monkeypatch.setenv("NTL_POOL_FILE", str(tmp_path / "ntl_open_pool.parquet"))
+    monkeypatch.setattr(fit, "load_train", lambda _: df)
+    monkeypatch.setattr(fit, "find_data_dir", lambda: "unused")
+
+    drawn = sample_pool(pool.assign(label=pool["model"].map(LABEL_TO_ID)), 6, weight="w")
+    assert (drawn["w"] > 0).all() and drawn["label"].value_counts().eq(6).all()
+
+    table = fit.main(tmp_path, per_label=10, workers=0).set_index("fit")
+    assert table.loc["pool_8000_heldout", "score"] > 0.9 and table.loc["pool_8000_w_heldout", "score"] > 0.9
+    assert np.load(tmp_path / "probs_pool_8000_w_heldout.npy").shape == (len(df), len(LABELS))
+
+    test = synthetic_train(n_prompts=3, seed=2)
+    monkeypatch.setenv("NTL_TFIDF_DIR", str(tmp_path))
+    saved = SavedTfidf("pool_8000_tfidf").fit(df["text"], df["label"])
+    assert (saved.predict(test["text"]) == test["label"]).mean() > 0.9
+    assert saved.predict_proba(test["text"]).shape == (len(test), len(LABELS))
+
+    fallback = lambda: PoolAugmented(build_tfidf_logreg, per_label=10)  # noqa: E731
+    missing = SavedTfidf("no_such_model", fallback=fallback).fit(df["text"], df["label"])
+    assert (missing.predict(test["text"]) == test["label"]).mean() > 0.9
+
+
 def test_pool_augmented_model_trains_on_both_sources(tmp_path, monkeypatch):
     """Tell-tale words that exist only in the pool must still be learned."""
     from src.models.pool_model import PoolAugmented

@@ -1,0 +1,22 @@
+C <|open|>
+T message
+T  role
+T ="
+T user
+T "
+C <|sep|>
+T Write a single paragraph of about 150 words, with no title or headings.
+C <|close|>
+T message
+C <|sep|>
+C <|end_of_msg|>
+C <|open|>
+T message
+T  role
+T ="
+T assistant
+T "
+C <|sep|>
+C <|open|>
+T response
+C <|sep|>

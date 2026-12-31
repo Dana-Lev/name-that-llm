@@ -34,6 +34,7 @@ def find_inputs(model):
     an hour into the run (or invisibly, in the rerun on the hidden test).
     """
     from src.features.glm import find_segments, find_segrun
+    from src.features.kimi import find_kimi_weights
     from src.features.llm import QWEN_WIDTHS, find_llm
     from src.models.glm_model import find_glm_train
     from src.models.pool_model import find_saved_tfidf
@@ -47,6 +48,7 @@ def find_inputs(model):
         "glm_segments": lambda name: f"{len(find_segments(name))} segment files",
         "glm_train": lambda name: find_glm_train(name),
         "tfidf": lambda name: find_saved_tfidf(name),  # "tfidf:pool_8000_tfidf": src/pool_fit.py's
+        "kimi": lambda: f"{len(find_kimi_weights())} folders of Kimi-K3 weights",
     }  # fmt: skip
     for need in INPUTS.get(model, ()):
         kind, _, name = need.partition(":")  # "encoder:deberta_pool_big" names one encoder

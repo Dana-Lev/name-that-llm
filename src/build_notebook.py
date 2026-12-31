@@ -33,6 +33,8 @@ SOURCES = [
     "src/models/pool_model.py",
     "src/models/glm_model.py",
     "src/models/glm_prefix_member.json",
+    "src/models/kimi_model.py",
+    "src/models/kimi_member.json",
     "src/models/__init__.py",
     "src/predict.py",
     "src/llm_experiment.py",
@@ -51,6 +53,11 @@ SOURCES = [
     "src/segrun/run_pipeline.py",
     "src/segrun/run_pipeline_prefix.py",
     "src/features/glm.py",
+    "src/kimi_k3/kimi_reader.py",
+    "src/kimi_k3/kimi_stage.py",
+    "src/kimi_k3/kimi_prefix.txt",
+    "src/features/kimi.py",
+    "src/kimi_reader_check.py",
     "src/glm_experiment.py",
     "src/models/class_lm.py",
     "src/class_lm_experiment.py",
@@ -185,6 +192,12 @@ NOTEBOOKS = {
     "submission_pool_glm_prefix_qwen8b_tuned_group_host_centred_blend.ipynb": (
         "the second-round blend plus the group reader's train.csv round, centred at alpha 0.5",
         {"model": "pool_glm_prefix_qwen8b_tuned_group_host_centred_blend", "assign": False},
+    ),
+    # The 0.649 notebook's inputs plus the output of ntl-fit-pool-tfidf and all 8 parts of the
+    # Kaggle model andy2709/kimi-k3-int3-t4. GPU T4 x2. Run experiment_kimi_reader.ipynb first.
+    "submission_pool_glm_kimi_centred_blend.ipynb": (
+        "the 0.649 blend with a saved TF-IDF model, three GLM runs and a Kimi-K3 step, centred at alpha 0.5",
+        {"model": "pool_glm_kimi_centred_blend", "assign": False},
     ),
     # A probe, not a contender: the LoRA-tuned Qwen alone (0.547 on train.csv), to see whether
     # it holds up on the test prompts. Needs a GPU session, Qwen 3 4B and the output of
@@ -383,6 +396,16 @@ EXPERIMENTS = {
     # CPU is enough. Needs the open pool dataset attached. Four TF-IDF fits on about 144,000
     # passages each, two at a time: about 4 hours. Its output (the saved models) is an input of
     # later submission notebooks.
+    # GPU T4 x2, all 8 parts of the Kaggle model andy2709/kimi-k3-int3-t4 and the dataset
+    # droak12/ntl-four-model-likelihoods attached. About an hour.
+    "experiment_kimi_reader.ipynb": (
+        "the Kimi-K3 reader, timed and checked against published scores",
+        "then score 800 `train.csv` passages under Kimi-K3 (every kimi-k3 passage and a random "
+        "sample of the others), time it, and compare the features with the ones built from "
+        "Oak's published per-token scores, which the stored kimi-k3 classifier was fitted on. "
+        "This is a check before a submission relies on the reader: do not submit it.",
+        "from src.kimi_reader_check import main\n\ntable = main()",
+    ),
     "fit_pool_tfidf.ipynb": (
         "the pool TF-IDF model, fitted ahead of the submissions",
         "then print what the open pool holds, fit the pool TF-IDF model on `train.csv` plus "

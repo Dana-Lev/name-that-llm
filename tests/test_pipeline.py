@@ -368,6 +368,70 @@ def test_a_second_run_of_a_glm_model_costs_less_than_its_first():
     assert fixed_cost(model for model, _ in RUNS) == sum(COST[m][0] + REPEAT[m] for m in COST)
 
 
+def test_kimi_features_are_read_back_from_the_readers_output(tmp_path):
+    from src.features.kimi import RANK_FEATURES, read_scores, token_features
+
+    rng = np.random.default_rng(0)
+    logp, entropy = -3 * rng.random(30), 3 * rng.random(30)
+    variance = 2 * rng.random(30) + 0.5
+    line = "\t".join(" ".join(f"{v:.5f}" for v in values) for values in (logp, -entropy, variance))
+    out = tmp_path / "scores.tsv"
+    out.write_text(f"7\t{line}\n8\t-1.0 -2.0\t-1.5")  # the second line was cut short
+    table = read_scores(out, {"7": "x" * 200, "8": "y" * 100})
+    assert list(table.index) == ["7"] and not set(RANK_FEATURES) & set(table.columns)
+    direct = token_features(logp, entropy, variance + entropy**2, 200)
+    assert np.allclose(table.loc["7"].to_numpy(), np.array([direct[c] for c in table.columns]), atol=1e-3)
+
+
+def test_kimi_step_changes_only_its_passages_and_a_failed_run_changes_none(monkeypatch):
+    import src.features.glm as glm_features
+    import src.features.kimi as kimi_features
+    from src.models.kimi_model import KIMI, GLMKimiBlend
+    from src.segrun.features import one
+
+    def scores_of(i):
+        rng = np.random.default_rng(int(i))
+        return np.column_stack([-3 * rng.random(40), 3 * rng.random(40), 12 * rng.random(40) + 9, rng.integers(0, 50, 40)])
+
+    def glm_score(texts, model, out_dir, ids=None, **settings):
+        return pd.DataFrame.from_dict({i: one(scores_of(i), 300) for i in ids}, orient="index")
+
+    def kimi_score(texts, out_dir, ids=None, **settings):
+        tables = {i: kimi_features.token_features(*scores_of(int(i) + 1000).T[:3], 300) for i in ids}
+        return pd.DataFrame.from_dict(tables, orient="index")
+
+    def failing(*args, **settings):
+        raise RuntimeError("no GPU")
+
+    class Base:
+        classes_ = np.arange(len(LABELS))
+        probs = np.random.default_rng(1).dirichlet(np.ones(len(LABELS)), size=60)
+
+        def fit(self, texts, y):
+            return self
+
+        def predict_proba(self, texts):
+            return self.probs
+
+    texts = [f"passage number {i}" for i in range(60)]
+    monkeypatch.setattr(glm_features, "score", glm_score)
+    monkeypatch.setattr(kimi_features, "find_kimi_weights", lambda: [])
+    blend = GLMKimiBlend(Base, hours=1000).fit(texts, None)
+    monkeypatch.setattr(kimi_features, "score", failing)
+    without = blend.predict_proba(texts)
+    monkeypatch.setattr(kimi_features, "score", kimi_score)
+    with_kimi = blend.predict_proba(texts)
+
+    assert np.allclose(without.sum(axis=1), 1) and np.allclose(with_kimi.sum(axis=1), 1)
+    gate = np.argsort(-Base.probs[:, KIMI], kind="stable")[: round(blend.kimi_spec["fraction"] * 60)]
+    changed = np.flatnonzero(~np.isclose(without, with_kimi).all(axis=1))
+    assert set(changed) == set(gate)
+    # outside the kimi-k3 column the step changes nothing but the scale
+    others = np.delete(np.arange(len(LABELS)), KIMI)
+    ratio = with_kimi[np.ix_(gate, others)] / without[np.ix_(gate, others)]
+    assert np.allclose(ratio, ratio[:, :1])
+
+
 def test_drop_flagged_removes_only_marked_passages():
     from src.pool import FLAGS, drop_flagged
 

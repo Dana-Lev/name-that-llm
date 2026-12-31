@@ -8,7 +8,8 @@ from src.models.centred import PromptCentred
 from src.models.glm_model import GatedGLMBlend, TwoPrefixGLMBlend
 from src.models.linear import build_llm_logreg, build_style_logreg, build_tfidf_logreg
 from src.models.offsets import GLM_BLEND_OFFSETS, Offset
-from src.models.pool_model import build_pool_tfidf_logreg
+from src.models.kimi_model import GLMKimiBlend
+from src.models.pool_model import build_pool_tfidf_logreg, load_pool_tfidf
 from src.models.transformer import SavedEncoder, build_deberta_base, build_deberta_small
 
 
@@ -363,6 +364,38 @@ def build_pool_glm_prefix_qwen8b_tuned_group_centred_blend():
     return PromptCentred(build_pool_glm_prefix_qwen8b_tuned_group_blend, alpha=0.5)
 
 
+
+def build_pool_qwen8b_group_saved_blend():
+    """build_pool_qwen8b_group_large_blend (the 0.649 blend before its GLM step) with the pool
+    TF-IDF model loaded from ntl-fit-pool-tfidf's output instead of fitted in place, which
+    took 94 minutes of every submission."""
+    return LogProbBlend(
+        [
+            (load_pool_tfidf, 1.0),
+            (build_style_logreg, 0.5),
+            (load_deberta_pool_large, 1.0),
+            (load_deberta_pool_big, 0.5),
+            (build_llm_logreg, 0.5),
+            (load_qwen8b_lora_tuned, 1.0),
+            (load_qwen8b_group_pool, 1.0),
+        ]
+    )
+
+
+def build_pool_glm_kimi_blend():
+    """The 0.649 blend before centring, with the GLM step on three runs and then the Kimi-K3
+    step (src/models/kimi_model.py). On train.csv the fourth GLM run adds nothing (0.711 with
+    three or four), and its time goes to Kimi. Needs the 0.649 blend's inputs plus the output
+    of ntl-fit-pool-tfidf and all 8 parts of the Kaggle model andy2709/kimi-k3-int3-t4."""
+    return GLMKimiBlend(build_pool_qwen8b_group_saved_blend)
+
+
+def build_pool_glm_kimi_centred_blend():
+    """As above, centred within prompt groups at alpha 0.5: the 0.649 blend plus the Kimi-K3
+    step. 0.722 on train.csv against 0.711, better in 5 of 5 folds; kimi-k3 recall 0.41 to
+    0.61 at precision 0.90 (src/kimi_step_experiment.py)."""
+    return PromptCentred(build_pool_glm_kimi_blend, alpha=0.5)
+
 def load_qwen8b_group_pool2():
     """The group reader after its second round (train_qwen8b_group_pool2.ipynb): one more
     epoch on 97,163 pool passages it had not seen, most of them read in groups. Read in
@@ -469,6 +502,8 @@ MODELS = {
     "pool_glm_offset_blend": build_pool_glm_offset_blend,
     "deberta_pool_large": load_deberta_pool_large,
     "deberta_pool_large2": load_deberta_pool_large2,
+    "pool_glm_kimi_blend": build_pool_glm_kimi_blend,
+    "pool_glm_kimi_centred_blend": build_pool_glm_kimi_centred_blend,
     "pool_glm_large_blend": build_pool_glm_large_blend,
     "pool_glm_prefix_large_blend": build_pool_glm_prefix_large_blend,
     "qwen8b_lora_pool": load_qwen8b_lora_pool,
@@ -554,6 +589,10 @@ INPUTS["pool_glm_prefix_qwen8b_tuned_group_blend"] = (
     *INPUTS["pool_glm_prefix_qwen8b_tuned_blend"], "encoder:qwen8b_group_pool",
 )
 INPUTS["pool_glm_prefix_qwen8b_tuned_group_centred_blend"] = INPUTS["pool_glm_prefix_qwen8b_tuned_group_blend"]
+INPUTS["pool_glm_kimi_blend"] = (
+    *INPUTS["pool_glm_prefix_qwen8b_tuned_group_blend"], "tfidf:pool_8000_tfidf", "kimi",
+)
+INPUTS["pool_glm_kimi_centred_blend"] = INPUTS["pool_glm_kimi_blend"]
 INPUTS["qwen8b_group_pool2"] = ("llm:8b", "encoder:qwen8b_group_pool2")
 INPUTS["pool_glm_prefix_qwen8b_tuned_group2_blend"] = (
     *INPUTS["pool_glm_prefix_qwen8b_tuned_group_blend"], "encoder:qwen8b_group_pool2",
@@ -586,6 +625,8 @@ NEURAL = {
     "pool_glm_offset_blend",
     "deberta_pool_large",
     "deberta_pool_large2",
+    "pool_glm_kimi_blend",
+    "pool_glm_kimi_centred_blend",
     "pool_glm_large_blend",
     "pool_glm_prefix_large_blend",
     "qwen8b_lora_pool",

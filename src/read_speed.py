@@ -60,34 +60,39 @@ def pieces(path, start, total, piece=PIECE):
     return [(path, start + offset, min(piece, total - offset)) for offset in range(0, total, piece)]
 
 
-def main(seconds=40, span=6 << 30):
+def whole(path, piece=PIECE):
+    return pieces(path, 0, os.path.getsize(path), piece)
+
+
+def main(seconds=30, windows=10):
+    """Short tests of a few read patterns, then the reader's pattern for `windows` x `seconds`
+    on end, since a pass of the reader reads for hours: a speed that holds for a few seconds
+    may not hold."""
     folders = weight_files()
-    files = [path for folder in folders for path in folder]
-    print(f"{len(files)} weight files in {len(folders)} input folders; {os.cpu_count()} CPUs", flush=True)
-    for command in (["findmnt", "-T", folders[0][0]], ["sh", "-c", "grep -c kaggle/input /proc/mounts; grep kaggle/input /proc/mounts | cut -c1-200 | head -12"]):  # fmt: skip
-        print(subprocess.run(command, capture_output=True, text=True).stdout.strip(), flush=True)
+    print(f"{sum(map(len, folders))} weight files in {len(folders)} input folders; {os.cpu_count()} CPUs", flush=True)
+    for folder in folders:  # how each input folder is mounted: the speed may depend on it
+        mount = subprocess.run(["findmnt", "-n", "-o", "FSTYPE,SOURCE", "-T", folder[0]], capture_output=True, text=True)  # fmt: skip
+        print(f"{len(folder)} files: {mount.stdout.strip()[:110]}", flush=True)
+    print(subprocess.run(["sh", "-c", "nvidia-smi -L 2>/dev/null | head -2; free -g | head -2"], capture_output=True, text=True).stdout.strip(), flush=True)  # fmt: skip
 
-    first = folders[0]
-    size = os.path.getsize(first[0])
-    span = min(span, size // 4)
+    big = [path for folder in folders for path in folder if os.path.getsize(path) > 4 << 30]
+    fresh = iter(big)  # every test reads files no earlier test has read
     tests = [
-        ("one stream, one file", [(first[0], 0, span)], 1),
-        ("4 streams in one file, 8 MB pieces", pieces(first[0], span, span), 4),
-        ("32 streams in one file, 8 MB pieces (the reader)", pieces(first[0], 2 * span, span), 32),
-        ("32 streams in one file, 64 MB pieces", pieces(first[0], 3 * span, span, 64 << 20), 32),
+        ("one stream, one file", [(next(fresh), 0, 1 << 40)], 1),
+        ("4 streams in one file, 8 MB pieces", whole(next(fresh)), 4),
+        ("8 files of several folders, one stream each", [(path, 0, 1 << 40) for path in big[-8:]], 8),
     ]
-    if len(first) >= 5:
-        tests.append(("4 files of one folder, one stream each", [(path, 0, span) for path in first[1:5]], 4))
-    if len(first) >= 13:
-        tests.append(("8 files of one folder, one stream each", [(path, 0, span) for path in first[5:13]], 8))
-    if len(folders) >= 2:
-        others = [folder[-1] for folder in folders[1:9]]
-        tests.append((f"{len(others)} folders, one stream each", [(path, 0, span) for path in others], len(others)))
-        tests.append((f"{len(others)} folders, 4 streams each", [job for path in others for job in pieces(path, span, span, span // 4)], 4 * len(others)))  # fmt: skip
-    tests.append(("one stream, one file, again (bytes read before)", [(first[0], 0, span)], 1))
-
     results = {}
     for name, jobs, threads in tests:
         results[name] = timed_read(jobs, threads, seconds)
+        print(f"{name}: {results[name]:.3f} GB/s", flush=True)
+
+    rest = [path for path in fresh if path not in big[-8:]]
+    for window in range(windows):
+        files, rest = rest[:4], rest[4:]
+        if not files:
+            break
+        name = f"32 streams, 8 MB pieces (the reader), seconds {window * seconds} to {(window + 1) * seconds}"
+        results[name] = timed_read([job for path in files for job in whole(path)], 32, seconds)
         print(f"{name}: {results[name]:.3f} GB/s", flush=True)
     return results

@@ -449,6 +449,25 @@ Kimi comes from. Not yet shown: that our run of the reader on Kaggle reproduces 
 how long a pass takes. `experiment_kimi_reader.ipynb` measures both on 800 `train.csv` passages
 (GPU T4 x2, the 8 parts of the model and Oak's dataset attached).
 
+**The reader's first run on Kaggle: slow reads (2026-12-31).** `experiment_kimi_reader.ipynb` found
+all 94 weight files and ran, but read them at 0.05 GB/s: about 250 seconds a layer, which makes a
+pass about 6.5 hours where the reader's author plans for 30 minutes. At that speed the step cannot
+share a 9-hour submission with the GLM step. The time is all waiting for the disk (11,058 of
+12,236 seconds at layer 48), not computing. `experiment_read_speed.ipynb` (`src/read_speed.py`)
+then timed plain reads of the same files on a CPU session, on bytes not read before:
+
+| Pattern | GB/s |
+|---|---|
+| one stream | 0.21 |
+| 4 streams in one file | 0.34 |
+| 32 streams in one file, 8 MB pieces (what the reader does), 5 minutes on end | 0.48 to 0.87, mostly 0.83 to 0.87 |
+
+So the weights (NFS mounts) can be read at about 0.85 GB/s, a pass in about 25 minutes, and the
+0.05 GB/s belongs to that GPU session, not to the files or the reader. Our GLM runs load at about
+the speed of one stream (118 GB of Flash in 2,054 seconds, 0.06 GB/s), so they say nothing about
+it. Still open: the same measurement on a GPU session (Kaggle runs two at a time, and two were
+running), and whether the slow session was a one-off.
+
 **Retraining on the larger pool (running).** The open pool has grown from 226,000 to 483,000
 passages since the pool models were trained, and now carries a weight `w` (how host-like a passage
 is, times a source and a panel weight) and flags. Our readers already drew their samples with its
@@ -461,6 +480,11 @@ generated through Kaggle's Benchmarks proxy after the staff said the proxy is no
 proxy passages are allowed), and with kimi-k3 from reasoning "high" only. GPU T4 x2, internet on,
 the open pool attached; about 8 hours. `fit_pool_tfidf.ipynb` also fits the TF-IDF model on a
 sample drawn with `w` and scores both samples on `train.csv`.
+Result of that fit (5.1 hours on CPU): fitted on the
+pool alone, the sample drawn with `w` scores 0.505 on `train.csv` against 0.495 for the sample
+drawn as before, both on the 483,000-passage pool (our stored scores from the older pool: 0.485).
+Both models are saved; the blend still loads the old sample's, and `w`'s has to be tested in the
+blend before it replaces it.
 
 `python -m src.predict --model tfidf_style_blend --assign` does the
 same locally.

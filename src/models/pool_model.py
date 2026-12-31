@@ -114,3 +114,52 @@ class SavedTfidf:
 
 def load_pool_tfidf():
     return SavedTfidf("pool_8000_tfidf")
+
+
+class SavedTfidfMean:
+    """Geometric mean of several saved TF-IDF models, each fitted on its own sample of the pool.
+
+    On train.csv the two samples of ntl-fit-pool-tfidf score 0.495 and 0.505
+    alone and 0.522 averaged: each model's mistakes depend on which 8,000
+    passages per label it happened to draw, and the average depends on that
+    less (src/tfidf_samples_experiment.py). A model that does not load is
+    left out; if none loads, one is fitted here, as SavedTfidf does.
+    """
+
+    def __init__(self, names=("pool_8000_tfidf", "pool_8000_w_tfidf"), fallback=None):
+        self.names = names
+        self.fallback = fallback or build_pool_tfidf_logreg
+
+    def fit(self, texts, y):
+        import joblib
+
+        self.models_ = []
+        for name in self.names:
+            started = time.time()
+            try:
+                folder = find_saved_tfidf(name)
+                model = joblib.load(folder / TFIDF_FILE)
+                model.predict_proba(list(texts)[:2])  # fails here, not on the test set
+                assert list(model.classes_) == sorted(set(np.asarray(y).tolist())), "other classes"
+                self.models_.append(model)
+                print(f"saved TF-IDF {name}: loaded in {time.time() - started:.0f}s", flush=True)
+            except Exception as error:
+                print(f"saved TF-IDF {name} not usable ({error!r}); left out", flush=True)
+        if not self.models_:
+            print("no saved TF-IDF model usable; fitting one now", flush=True)
+            self.models_ = [self.fallback().fit(texts, y)]
+        self.classes_ = self.models_[0].classes_
+        return self
+
+    def predict_proba(self, texts):
+        texts = list(texts)
+        mean = sum(np.log(model.predict_proba(texts) + 1e-12) for model in self.models_) / len(self.models_)
+        probs = np.exp(mean - mean.max(axis=1, keepdims=True))
+        return probs / probs.sum(axis=1, keepdims=True)
+
+    def predict(self, texts):
+        return self.classes_[self.predict_proba(texts).argmax(axis=1)]
+
+
+def load_pool_tfidf_samples():
+    return SavedTfidfMean()

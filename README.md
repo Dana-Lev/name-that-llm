@@ -483,8 +483,32 @@ sample drawn with `w` and scores both samples on `train.csv`.
 Result of that fit (5.1 hours on CPU): fitted on the
 pool alone, the sample drawn with `w` scores 0.505 on `train.csv` against 0.495 for the sample
 drawn as before, both on the 483,000-passage pool (our stored scores from the older pool: 0.485).
-Both models are saved; the blend still loads the old sample's, and `w`'s has to be tested in the
-blend before it replaces it.
+Both models are saved.
+
+**Two samples of the pool, averaged (2026-12-31).** In the 0.649 blend neither sample is better
+than the other: 0.7095 and 0.7084 on `train.csv` after the GLM step and centring, against 0.7109
+with the stored older sample. A model's score alone says little about what it adds to a blend whose
+other members already cover most of what it knows. The two averaged do help, a little
+(`python -m src.tfidf_samples_experiment`):
+
+| TF-IDF member | alone | in the 0.649 blend | with the Kimi-K3 step |
+|---|---|---|---|
+| stored older sample | 0.4853 | 0.7109 | 0.7224 |
+| sample drawn as before | 0.4949 | 0.7095 | 0.7210 |
+| sample drawn with `w` | 0.5050 | 0.7084 | 0.7202 |
+| both, at 0.5 each | 0.5224 | 0.7169 | 0.7276 |
+| both, at 0.75 each | 0.5224 | 0.7169 | 0.7276 |
+| both and the older one, at 0.33 each | 0.5298 | 0.7161 | 0.7269 |
+
+Each TF-IDF model is fitted on 8,000 passages per label out of up to tens of thousands, so part
+of what it learns is chance: which passages it happened to draw. Averaging two models fitted on
+different draws keeps what they agree on and cancels part of that chance, which is why the
+average scores 0.522 alone when each scores about 0.50. In the blend the gain is 0.006, in 4 of 5
+folds, which is less than half the spread between folds (0.016), so it is a small, cheap
+improvement and not a sure one; a third sample adds nothing more. Since both models are already
+saved and loading one takes seconds, the new blend (`pool_glm_kimi_centred_blend`) loads both and
+averages them (`SavedTfidfMean` in `src/models/pool_model.py`); a model that does not load is left
+out.
 
 `python -m src.predict --model tfidf_style_blend --assign` does the
 same locally.

@@ -9,7 +9,7 @@ from src.models.glm_model import GatedGLMBlend, TwoPrefixGLMBlend
 from src.models.linear import build_llm_logreg, build_style_logreg, build_tfidf_logreg
 from src.models.offsets import GLM_BLEND_OFFSETS, Offset
 from src.models.kimi_model import GLMKimiBlend
-from src.models.pool_model import build_pool_tfidf_logreg, load_pool_tfidf
+from src.models.pool_model import build_pool_tfidf_logreg, load_pool_tfidf, load_pool_tfidf_samples
 from src.models.transformer import SavedEncoder, build_deberta_base, build_deberta_small
 
 
@@ -368,10 +368,12 @@ def build_pool_glm_prefix_qwen8b_tuned_group_centred_blend():
 def build_pool_qwen8b_group_saved_blend():
     """build_pool_qwen8b_group_large_blend (the 0.649 blend before its GLM step) with the pool
     TF-IDF model loaded from ntl-fit-pool-tfidf's output instead of fitted in place, which
-    took 94 minutes of every submission."""
+    took 94 minutes of every submission. Both of that run's models are loaded and averaged:
+    0.717 on train.csv after the GLM step and centring against 0.711 with one, better in 4 of
+    5 folds (src/tfidf_samples_experiment.py)."""
     return LogProbBlend(
         [
-            (load_pool_tfidf, 1.0),
+            (load_pool_tfidf_samples, 1.0),
             (build_style_logreg, 0.5),
             (load_deberta_pool_large, 1.0),
             (load_deberta_pool_big, 0.5),
@@ -393,7 +395,8 @@ def build_pool_glm_kimi_blend():
 def build_pool_glm_kimi_centred_blend():
     """As above, centred within prompt groups at alpha 0.5: the 0.649 blend plus the Kimi-K3
     step. 0.722 on train.csv against 0.711, better in 5 of 5 folds; kimi-k3 recall 0.41 to
-    0.61 at precision 0.90 (src/kimi_step_experiment.py)."""
+    0.61 at precision 0.90 (src/kimi_step_experiment.py). With the two TF-IDF samples
+    averaged: 0.728 (src/tfidf_samples_experiment.py)."""
     return PromptCentred(build_pool_glm_kimi_blend, alpha=0.5)
 
 def load_qwen8b_group_pool2():
@@ -590,7 +593,8 @@ INPUTS["pool_glm_prefix_qwen8b_tuned_group_blend"] = (
 )
 INPUTS["pool_glm_prefix_qwen8b_tuned_group_centred_blend"] = INPUTS["pool_glm_prefix_qwen8b_tuned_group_blend"]
 INPUTS["pool_glm_kimi_blend"] = (
-    *INPUTS["pool_glm_prefix_qwen8b_tuned_group_blend"], "tfidf:pool_8000_tfidf", "kimi",
+    *INPUTS["pool_glm_prefix_qwen8b_tuned_group_blend"], "tfidf:pool_8000_tfidf",
+    "tfidf:pool_8000_w_tfidf", "kimi",
 )
 INPUTS["pool_glm_kimi_centred_blend"] = INPUTS["pool_glm_kimi_blend"]
 INPUTS["qwen8b_group_pool2"] = ("llm:8b", "encoder:qwen8b_group_pool2")

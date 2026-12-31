@@ -331,7 +331,7 @@ def test_kimi_experiment_prefers_the_passages_that_match(tmp_path, monkeypatch):
 def test_pool_fit_saves_a_model_a_submission_loads(tmp_path, monkeypatch):
     """The saved TF-IDF predicts like one fitted in place; a missing file means fitting in place."""
     import src.pool_fit as fit
-    from src.models.pool_model import PoolAugmented, SavedTfidf
+    from src.models.pool_model import PoolAugmented, SavedTfidf, SavedTfidfMean
     from src.pool import sample_pool
 
     df = synthetic_train(n_prompts=10)
@@ -359,6 +359,17 @@ def test_pool_fit_saves_a_model_a_submission_loads(tmp_path, monkeypatch):
     fallback = lambda: PoolAugmented(build_tfidf_logreg, per_label=10)  # noqa: E731
     missing = SavedTfidf("no_such_model", fallback=fallback).fit(df["text"], df["label"])
     assert (missing.predict(test["text"]) == test["label"]).mean() > 0.9
+
+    both = SavedTfidfMean().fit(df["text"], df["label"])
+    one = SavedTfidfMean(("pool_8000_w_tfidf", "no_such_model")).fit(df["text"], df["label"])
+    none = SavedTfidfMean(("no_such_model",), fallback=fallback).fit(df["text"], df["label"])
+    assert [len(model.models_) for model in (both, one, none)] == [2, 1, 1]
+    for model in (both, one, none):
+        probs = model.predict_proba(test["text"])
+        assert np.allclose(probs.sum(axis=1), 1) and (model.predict(test["text"]) == test["label"]).mean() > 0.9
+    w_alone = SavedTfidf("pool_8000_w_tfidf").fit(df["text"], df["label"]).predict_proba(test["text"])
+    mean = np.sqrt(saved.predict_proba(test["text"]) * w_alone)
+    assert np.allclose(both.predict_proba(test["text"]), mean / mean.sum(axis=1, keepdims=True), atol=1e-6)
 
 
 def test_a_second_run_of_a_glm_model_costs_less_than_its_first():

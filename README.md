@@ -402,6 +402,19 @@ Without the reference model the gain is 0.001 to 0.004. For the hidden test the 
 run inside the notebook, on the same weights and request as the published scores; that runner is
 not built.
 
+**Kimi-K3 through `ntl-segrun`: too weak (2026-12-31).** The Kimi-K3 files that `ntl-segrun` can run
+as they are (xerneas's 23 segments of unsloth's UD-Q1_0 build, about 455 GB) keep the routed experts
+at about 1 bit per weight. Gazz P published the scores of 1,934 train passages under them, all 150
+kimi-k3 ones included
+([teddybrown414/kimi-k3-likelihood-name-that-llm](https://www.kaggle.com/datasets/teddybrown414/kimi-k3-likelihood-name-that-llm),
+CC BY 4.0), with our GLM step's 24 features. On those passages the same "is it kimi-k3" head with
+the GLM-5.3 scores as a reference has an AUC of 0.74, against 0.93 with Oak's Kimi-K3 scores
+(a 3-bit build); with either set, Padilla's GLM-5.3 features work as the reference as well as
+Oak's (0.93 and 0.93). In the blend the 1-bit scores add 0.001, inside the noise, at a cost of
+about 28 minutes of loading plus 10.8 seconds per passage. So the weak link is the 1-bit build,
+and this route is dropped. A 2-bit build cut for `ntl-segrun` exists (46 segments, about 670 GB)
+but needs changes to the runner that nobody has published and has no published train scores.
+
 **Retraining on the larger pool (running).** The open pool has grown from 226,000 to 483,000
 passages since the pool models were trained, and now carries a weight `w` (how host-like a passage
 is, times a source and a panel weight) and flags. Our readers already drew their samples with its

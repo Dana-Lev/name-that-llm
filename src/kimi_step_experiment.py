@@ -145,6 +145,7 @@ def main():
     if args.write:
         scores = grids[args.fraction][(args.C, args.weight)]
         spec = {"fraction": args.fraction, "C": args.C, "weight": args.weight, "cv_mean": float(scores.mean()),
+                "cv_folds": [round(float(score), 4) for score in scores],
                 **fit_head(X[complete], y[complete], args.C)}  # fmt: skip
         MEMBER.write_text(json.dumps(spec))
         print(f"\nwrote {MEMBER} (fraction {args.fraction}, C={args.C}, weight={args.weight}: {scores.mean():.4f})")

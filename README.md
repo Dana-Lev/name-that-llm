@@ -415,6 +415,40 @@ about 28 minutes of loading plus 10.8 seconds per passage. So the weak link is t
 and this route is dropped. A 2-bit build cut for `ntl-segrun` exists (46 segments, about 670 GB)
 but needs changes to the runner that nobody has published and has no published train scores.
 
+**Kimi-K3 with a 3-bit build: a step after the GLM step (2026-12-31).** The 3-bit scores are the
+ones that work, so the step uses the weights behind them:
+[andy2709/kimi-k3-int3-t4](https://www.kaggle.com/models/andy2709/kimi-k3-int3-t4) (Kimi-K3 with
+its routed experts at 3 bits, 8 parts) read by Siddhant Rajhans's reader (`src/kimi_k3/`, see
+Credits). The model is far larger than the T4s' memory, so the reader streams it: it keeps the
+hidden states of all the passages, loads one layer's weights, runs every passage through that
+layer, frees the weights and loads the next. A pass over the weights therefore costs the same
+whether it carries 100 passages or 900, and one pass is all a submission can afford.
+
+What we add (`src/features/kimi.py`, `src/models/kimi_model.py`, `src/kimi_step_experiment.py`):
+
+- *Which passages.* The 20% the blend finds most kimi-like before the GLM step (about 800 of the
+  hidden test, one pass). On `train.csv` they hold 124 of the 150 kimi-k3 passages.
+- *Features.* The GLM step's features of the per-token scores, minus the five that need the rank
+  of the true token, which this reader does not write: 19 per passage.
+- *Reference.* A model's own text is likely under it, but so is any easy text, so the same passage
+  is also scored under GLM-5.3. The GLM step's GLM-5.3 run already covers most of these passages
+  (233 of 404 at 15%), and the rest are added to that run.
+- *Classifier.* A logistic regression "is it kimi-k3" on the Kimi features, the GLM-5.3 features
+  and their differences (62 features), fitted on Oak's published scores of `train.csv` under the
+  same weights and request. AUC inside the 20%: 0.77 with the Kimi features alone, 0.93 with the
+  reference. Its decision value times a weight is added to the passage's kimi-k3 log-probability.
+
+On `train.csv`, with the classifier fitted on four folds and applied to the fifth, the 0.649 blend
+goes from 0.7109 to 0.7224 (C 0.1, weight 2), better in 5 of 5 folds for every C and weight
+tried; kimi-k3 recall goes from 0.41 to 0.61 at precision 0.90. Weight 3 scores 0.725 to 0.726
+with precision 0.87; we keep 2, since local gains of this size have not carried over to the
+public leaderboard in full. `pool_glm_kimi_centred_blend` is the 0.649 blend with this step, the
+pool TF-IDF model loaded from `fit_pool_tfidf.ipynb`'s output instead of fitted in place (94
+minutes saved) and three GLM runs instead of four (0.711 either way), which is where the time for
+Kimi comes from. Not yet shown: that our run of the reader on Kaggle reproduces Oak's scores, and
+how long a pass takes. `experiment_kimi_reader.ipynb` measures both on 800 `train.csv` passages
+(GPU T4 x2, the 8 parts of the model and Oak's dataset attached).
+
 **Retraining on the larger pool (running).** The open pool has grown from 226,000 to 483,000
 passages since the pool models were trained, and now carries a weight `w` (how host-like a passage
 is, times a source and a panel weight) and flags. Our readers already drew their samples with its
@@ -454,8 +488,17 @@ same locally.
   by training; `src/kimi_experiment.py` is that test.
 - Likelihood scores of `train.csv` under GLM-5.3, GLM-5.3-Flash, Kimi-K3 and Qwen3.8-Max: Oak's
   [droak12/ntl-four-model-likelihoods](https://www.kaggle.com/datasets/droak12/ntl-four-model-likelihoods)
-  (CC BY 4.0), used for the local Kimi-K3 test only. That a likelihood needs a reference model is
-  from Siddhant Rajhans's write-up (discussion 767293).
+  (CC BY 4.0). Its Kimi-K3 scores are what the Kimi step's classifier is fitted on. That a
+  likelihood needs a reference model is from Siddhant Rajhans's write-up (discussion 767293).
+- Kimi-K3 reader: `src/kimi_k3/kimi_reader.py`, `kimi_stage.py` and `kimi_prefix.txt` are from
+  Siddhant Rajhans's
+  [siddhantrajhans/name-that-llm-pipeline-code](https://www.kaggle.com/datasets/siddhantrajhans/name-that-llm-pipeline-code)
+  (Apache 2.0, licence in the folder), unchanged below a credit header. We use it as a tool to
+  run Kimi-K3's open weights, as we use `ntl-segrun` for GLM; none of his classifiers, checkpoints
+  or blend code is used. The 3-bit weights are NguyenThanhNhan's
+  [andy2709/kimi-k3-int3-t4](https://www.kaggle.com/models/andy2709/kimi-k3-int3-t4), a
+  re-quantised copy of Moonshot AI's Kimi-K3 (Kimi K3 License).
+- The 1-bit Kimi-K3 test: scores by Gazz P (teddybrown414), segments by xerneas.
 - What to expect from each stage: jp@sightsource's switch-off probes
   ([discussion 769677](https://www.kaggle.com/competitions/name-that-llm/discussion/769677)).
 - Group reader: reading several passages of one prompt in a single input is the group reader of

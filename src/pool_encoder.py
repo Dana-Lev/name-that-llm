@@ -141,11 +141,32 @@ def build_pool_qwen14b_lora(**kwargs):
     return build_pool_qwen_lora(**settings)
 
 
-def main(out_dir=".", per_label=PER_LABEL, matched=True, name="deberta_pool", build=None, **encoder_settings):
+def main(out_dir=".", per_label=PER_LABEL, matched=True, name="deberta_pool", build=None,
+         weight=None, clean=False, kimi=None, **encoder_settings):  # fmt: skip
+    """Train on a pool sample, save the model and score it on train.csv.
+
+    The sample is drawn with `match_weight` (matched=True) or with the column
+    `weight` names (the pool's own `w`). clean=True first drops the passages
+    src.pool.FLAGS marks; `kimi` keeps only the kimi-k3 passages generated
+    with those reasoning settings (src.pool.keep_real_kimi).
+    """
+    from src.pool import FLAGS, REASONING, drop_flagged, keep_real_kimi
+
     out_dir = Path(out_dir)
     df = load_train(find_data_dir())
-    sample = sample_pool(load_pool(), per_label, matched)
-    print(f"training on {len(sample)} pool passages; testing on {len(df)} train.csv passages", flush=True)
+    extra = [*([weight] if weight else []), *(FLAGS if clean else ()), *([REASONING] if kimi else [])]
+    pool = load_pool(extra_columns=extra)
+    total = len(pool)
+    if clean:
+        pool = drop_flagged(pool)
+    if kimi:
+        pool = keep_real_kimi(pool, kimi)
+    if len(pool) < total:
+        print(f"pool: {len(pool)} of {total} passages kept", flush=True)
+    sample = sample_pool(pool, per_label, matched, weight=weight)
+    counts = sample["label"].value_counts()
+    print(f"training on {len(sample)} pool passages ({counts.min()} to {counts.max()} per model); "
+          f"testing on {len(df)} train.csv passages", flush=True)  # fmt: skip
 
     started = time.time()
     model = (build or build_pool_encoder)(**encoder_settings).fit(sample["text"], sample["label"])

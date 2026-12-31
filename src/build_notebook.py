@@ -245,6 +245,22 @@ EXPERIMENTS = {
         'main(name="deberta_pool_large", per_label=8000, epochs=2, balanced=True, lr=1e-5,\n'
         '     gradient_checkpointing=True, pretrained=download_pretrained("microsoft/deberta-v3-large"))',
     ),
+    # As train_deberta_pool_large.ipynb (GPU session, the open pool attached, internet ON), on
+    # the pool after it doubled: about 202,000 passages for 2 epochs, about 8 hours; it stops at
+    # 9.5 hours and still saves.
+    "train_deberta_pool_large2.ipynb": (
+        "DeBERTa-v3-large trained on the larger open pool",
+        "then download DeBERTa-v3-large and fine-tune it on up to 12,000 open-pool passages per "
+        "model for 2 epochs, drawn with the pool's own weight `w`, without the passages the "
+        "pool flags as close to `train.csv`'s prompts or as generated through Kaggle's "
+        "Benchmarks proxy after the staff's ruling, and with kimi-k3 from reasoning \"high\" "
+        "only; save it and score it on `train.csv`. This trains a model for later submissions: "
+        "do not submit it.",
+        'from src.pool_encoder import download_pretrained, main\n\n'
+        'main(name="deberta_pool_large2", per_label=12000, epochs=2, balanced=True, lr=1e-5,\n'
+        '     gradient_checkpointing=True, time_limit_hours=9.5, weight="w", clean=True, kimi=("high",),\n'
+        '     pretrained=download_pretrained("microsoft/deberta-v3-large"))',
+    ),
     # Needs a GPU session, Qwen 3 4B (Models: qwen-lm/qwen-3, transformers 4b) and the open
     # pool dataset attached; not deberta-v3-base. One epoch over about 71,500 passages; the
     # log prints the time left every 100 steps, and the run stops at 8 hours and still saves.

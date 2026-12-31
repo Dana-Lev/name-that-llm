@@ -158,6 +158,14 @@ def load_deberta_pool_large():
     return SavedEncoder("deberta_pool_large")
 
 
+def load_deberta_pool_large2():
+    """DeBERTa-v3-large trained again on the pool after it doubled (train_deberta_pool_large2.ipynb):
+    up to 12,000 passages per model drawn with the pool's own weight `w`, without the passages
+    the pool flags as close to train.csv's prompts or as generated through Kaggle's Benchmarks
+    proxy after the staff's ruling, and kimi-k3 from reasoning "high" only."""
+    return SavedEncoder("deberta_pool_large2")
+
+
 def build_pool_large_blend(large_weight=1.0, big_weight=0.5):
     """The 0.581 blend with the large DeBERTa in place of the longer base one,
     which errs much like it. Chosen on train.csv with the GLM step on top
@@ -460,6 +468,7 @@ MODELS = {
     "pool_glm_balanced_blend": build_pool_glm_balanced_blend,
     "pool_glm_offset_blend": build_pool_glm_offset_blend,
     "deberta_pool_large": load_deberta_pool_large,
+    "deberta_pool_large2": load_deberta_pool_large2,
     "pool_glm_large_blend": build_pool_glm_large_blend,
     "pool_glm_prefix_large_blend": build_pool_glm_prefix_large_blend,
     "qwen8b_lora_pool": load_qwen8b_lora_pool,
@@ -514,6 +523,7 @@ INPUTS = {
 INPUTS["pool_glm_balanced_blend"] = INPUTS["pool_glm_blend"]
 INPUTS["pool_glm_offset_blend"] = INPUTS["pool_glm_blend"]
 INPUTS["deberta_pool_large"] = ("encoder:deberta_pool_large",)
+INPUTS["deberta_pool_large2"] = ("encoder:deberta_pool_large2",)
 INPUTS["pool_glm_large_blend"] = (
     "pool", "llm", "encoder:deberta_pool_large", "encoder:deberta_pool_big", "segrun",
     "glm_segments:glm53_flash", "glm_segments:glm53", "glm_train:glm53_flash", "glm_train:glm53",
@@ -575,6 +585,7 @@ NEURAL = {
     "pool_glm_balanced_blend",
     "pool_glm_offset_blend",
     "deberta_pool_large",
+    "deberta_pool_large2",
     "pool_glm_large_blend",
     "pool_glm_prefix_large_blend",
     "qwen8b_lora_pool",

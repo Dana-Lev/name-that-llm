@@ -361,6 +361,13 @@ def test_pool_fit_saves_a_model_a_submission_loads(tmp_path, monkeypatch):
     assert (missing.predict(test["text"]) == test["label"]).mean() > 0.9
 
 
+def test_drop_flagged_removes_only_marked_passages():
+    from src.pool import FLAGS, drop_flagged
+
+    pool = pd.DataFrame({"text": list("abcd"), FLAGS[0]: [True, False, False, None], FLAGS[1]: [False, False, True, False]})
+    assert list(drop_flagged(pool)["text"]) == ["b", "d"]
+
+
 def test_pool_augmented_model_trains_on_both_sources(tmp_path, monkeypatch):
     """Tell-tale words that exist only in the pool must still be learned."""
     from src.models.pool_model import PoolAugmented

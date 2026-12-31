@@ -23,6 +23,11 @@ POOL_FILE = "ntl_open_pool.parquet"
 COLUMNS = ["text", "model", "match_weight"]
 PROMPT = "prompt_canon"  # the prompt a passage answers, in one spelling
 REASONING = "gen_reasoning"  # the reasoning setting it was generated with (Open Pool v14 on)
+WEIGHT = "w"  # the pool author's overall weight of a passage: match_weight x source x panel weights
+# Passages a new model should not train on: answers to prompts close to train.csv's (they would
+# make train.csv a less honest test), and passages generated through Kaggle's Benchmarks proxy
+# after the staff said the proxy is not for that (discussion 752084; older ones are fine).
+FLAGS = ("flag_near_train_prompt", "flag_kb_proxy_after_ruling")
 
 
 def find_pool(root="/kaggle/input"):
@@ -114,6 +119,12 @@ def keep_real_kimi(pool, settings=("high",)):
     kimi = pool["label"] == LABEL_TO_ID["kimi-k3"]
     keep = ~kimi | pool[REASONING].fillna("unknown").isin(settings)
     return pool[keep].reset_index(drop=True)
+
+
+def drop_flagged(pool, flags=FLAGS):
+    """The pool without the passages any of `flags` marks. The pool must be loaded with them."""
+    flagged = pool[list(flags)].fillna(False).astype(bool).any(axis=1)
+    return pool[~flagged].reset_index(drop=True)
 
 
 def text_keys(texts):

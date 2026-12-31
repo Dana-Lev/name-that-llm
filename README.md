@@ -365,6 +365,56 @@ T4 x2 and the round 2 notebook's inputs plus the output of `ntl-train-qwen8b-gro
 Submitted on 2026-12-30: 0.649 on the public leaderboard again. The two later rounds added 0.009 and
 0.005 locally and nothing publicly, so more rounds of this reader are not what moves the score.
 
+### After 0.649: where the errors are, and the time budget (2026-12-31)
+
+The three-reader blend makes 742 errors on `train.csv`, 460 of them inside the right lab. The true
+model is among its top two guesses for 89% of the passages and among its top three for 95%. The
+weakest models are gemini-3.7-flash (recall 0.42, mostly taken for gemini-3.8-flash), kimi-k3 (0.46,
+taken for gpt-5.5 and claude-fable-5), claude-fable-5 (0.51) and gpt-5.6-sol (0.55). Every member
+is near chance on gemini-3.7-flash against gemini-3.8-flash (AUC 0.56 to 0.68, against 0.85 to 0.96
+for the other pairs inside a lab), so that pair is left alone.
+
+**The submission's time.** The saved run of a full submission notebook with 3 test passages shows
+where the 9 hours go. Fitting the pool TF-IDF model takes 94 minutes, every time. Reading the GLM
+weights takes 3.2 hours over the four runs, against 1.8 hours the code assumed
+(`COST` in `src/models/glm_model.py`, now corrected, with a second run of a model costed lower than
+its first). With the old numbers the 0.649 submissions most likely started all four GLM runs and
+lost the fourth to the clock. Locally that costs nothing: on `train.csv`
+the first two runs do the work (0.671 without the GLM step, 0.678 with one run, 0.708 with two,
+0.711 with three or four), and with the three readers two runs score the same as four (0.725). So
+the unfinished run did not hold the score back, but nothing new fits into the notebook as it is.
+Two changes make room: `fit_pool_tfidf.ipynb` fits the TF-IDF model ahead of time (CPU, about 4
+hours, no GPU quota) and `SavedTfidf` in `src/models/pool_model.py` loads it in a submission,
+which saves the 94 minutes; and the GLM step on two runs takes 3.4 hours for 1,200 passages
+against 6.6 for four.
+
+**Kimi-K3 likelihood (local test, not in a submission).** Open weights of Kimi-K3 are now on Kaggle,
+and Oak published the per-passage likelihood of `train.csv` under four open models
+([droak12/ntl-four-model-likelihoods](https://www.kaggle.com/datasets/droak12/ntl-four-model-likelihoods),
+CC BY 4.0). A logistic regression "is it kimi-k3" on those scores, fitted on four folds and scored
+on the fifth, has an AUC of 0.74 on the Kimi-K3 scores alone, 0.93 with the GLM-5.3 scores as a
+reference, and 0.95 with Qwen3.8-Max as well: a passage's likelihood under one model says little
+until it is compared with its likelihood under another. Its decision value, added to the kimi-k3
+column of the 15% most kimi-like passages before centring, lifts the 0.649 blend from 0.711 to
+0.719-0.721 (better in 5 of 5 folds, kimi-k3 recall 0.41 to 0.53-0.57 at precision 0.92) and the
+three-reader blend from 0.725 to 0.730-0.732. The 15% hold 120 of the 150 real kimi-k3 passages.
+Without the reference model the gain is 0.001 to 0.004. For the hidden test the models have to be
+run inside the notebook, on the same weights and request as the published scores; that runner is
+not built.
+
+**Retraining on the larger pool (running).** The open pool has grown from 226,000 to 483,000
+passages since the pool models were trained, and now carries a weight `w` (how host-like a passage
+is, times a source and a panel weight) and flags. Our readers already drew their samples with its
+`match_weight`; what is new is `w`, the flags, and the half of the pool no pool-trained member has
+seen. `train_deberta_pool_large2.ipynb` trains DeBERTa-v3-large again, the member type whose gain
+carried to the public leaderboard: up to 12,000 passages per model drawn with `w` (8,000 before),
+without the 2,309 passages flagged as answers to prompts close to `train.csv`'s and the 22,941
+generated through Kaggle's Benchmarks proxy after the staff said the proxy is not meant for that
+([discussion 752084](https://www.kaggle.com/competitions/name-that-llm/discussion/752084); older
+proxy passages are allowed), and with kimi-k3 from reasoning "high" only. GPU T4 x2, internet on,
+the open pool attached; about 8 hours. `fit_pool_tfidf.ipynb` also fits the TF-IDF model on a
+sample drawn with `w` and scores both samples on `train.csv`.
+
 `python -m src.predict --model tfidf_style_blend --assign` does the
 same locally.
 
@@ -389,6 +439,12 @@ same locally.
   [Open Pool v14](https://www.kaggle.com/competitions/name-that-llm/discussion/752766) found that pool
   kimi-k3 passages generated with reasoning "high" look most like the real ones, and asked for a test
   by training; `src/kimi_experiment.py` is that test.
+- Likelihood scores of `train.csv` under GLM-5.3, GLM-5.3-Flash, Kimi-K3 and Qwen3.8-Max: Oak's
+  [droak12/ntl-four-model-likelihoods](https://www.kaggle.com/datasets/droak12/ntl-four-model-likelihoods)
+  (CC BY 4.0), used for the local Kimi-K3 test only. That a likelihood needs a reference model is
+  from Siddhant Rajhans's write-up (discussion 767293).
+- What to expect from each stage: jp@sightsource's switch-off probes
+  ([discussion 769677](https://www.kaggle.com/competitions/name-that-llm/discussion/769677)).
 - Group reader: reading several passages of one prompt in a single input is the group reader of
   Siddhant Rajhans's write-up
   ([discussion 767293](https://www.kaggle.com/competitions/name-that-llm/discussion/767293)), which

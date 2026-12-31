@@ -361,6 +361,13 @@ def test_pool_fit_saves_a_model_a_submission_loads(tmp_path, monkeypatch):
     assert (missing.predict(test["text"]) == test["label"]).mean() > 0.9
 
 
+def test_a_second_run_of_a_glm_model_costs_less_than_its_first():
+    from src.models.glm_model import COST, REPEAT, RUNS, fixed_cost
+
+    assert fixed_cost(model for model, _ in RUNS[:2]) == COST["glm53_flash"][0] + COST["glm53"][0]
+    assert fixed_cost(model for model, _ in RUNS) == sum(COST[m][0] + REPEAT[m] for m in COST)
+
+
 def test_drop_flagged_removes_only_marked_passages():
     from src.pool import FLAGS, drop_flagged
 

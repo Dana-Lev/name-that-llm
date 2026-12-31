@@ -32,8 +32,22 @@ from src.data import LABELS, find_data_dir, load_train
 STARTED = time.time()  # about when the notebook started: src.models is imported first thing
 EPS = 1e-12
 GLM_LABELS = [LABELS.index("glm-5.3"), LABELS.index("glm-5.3-flash")]
-# seconds per run (reading the weights) and per token row, measured on train.csv
-COST = {"glm53_flash": (1350.0, 0.0113), "glm53": (1820.0, 0.0199)}
+# Seconds per run (reading the weights) and per token row. The per-row costs were measured on
+# train.csv. The per-run costs come from a full submission run with 3 test passages
+# (ntl-pool-glm-blend-qwen8b-14b-centred, 2026-12-22): Flash took 2,054 s and GLM-5.3 4,403 s the
+# first time. The estimates used until then, 1,350 and 1,820, were 2 hours short over four runs.
+COST = {"glm53_flash": (2050.0, 0.0113), "glm53": (4400.0, 0.0199)}
+# seconds per run when the same model runs a second time (1,866 s and 3,193 s in that run)
+REPEAT = {"glm53_flash": 1870.0, "glm53": 3200.0}
+
+
+def fixed_cost(models):
+    """Seconds the runs of `models` (in order) spend reading weights: a model's later runs are faster."""
+    seen, total = set(), 0.0
+    for model in models:
+        total += REPEAT[model] if model in seen else COST[model][0]
+        seen.add(model)
+    return total
 
 
 def find_glm_train(model, root="/kaggle/input"):
@@ -54,7 +68,7 @@ def token_rows(texts):
 
 def affordable(rows, models, seconds):
     """How many of the passages (in the given order) all `models` can score in `seconds`."""
-    fixed = sum(COST[m][0] for m in models)
+    fixed = fixed_cost(models)
     per_row = sum(COST[m][1] for m in models)
     if seconds <= fixed:
         return 0
@@ -177,7 +191,7 @@ def run_rows(texts, variant):
 
 def affordable_runs(texts, runs, seconds):
     """How many of the passages (in the given order) all `runs` can score in `seconds`."""
-    fixed = sum(COST[model][0] for model, _ in runs)
+    fixed = fixed_cost(model for model, _ in runs)
     per_text = sum(COST[model][1] * run_rows(texts, variant) for model, variant in runs)
     if seconds <= fixed:
         return 0

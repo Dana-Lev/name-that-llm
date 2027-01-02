@@ -485,7 +485,12 @@ something the reader does wrong (keeping the GPUs busy beside the reads changes 
 It was there in both of our GPU sessions that read these files, and our GLM runs have always
 loaded at about that speed too (0.06 GB/s). At 0.04 GB/s the 1.19 TB of a Kimi-K3 pass take 7.5
 hours, so on the sessions we get the Kimi step cannot run inside a 9-hour submission. We cannot
-see how fast the hidden run of a submission reads.
+see how fast the hidden run of a submission reads. So the step now measures it: before the GLM
+step it reads the weights for 20 seconds the way the reader does, and works out how long a pass
+would take (1,190 GB at that speed, plus the 3,400 seconds of work measured in our check). If
+that is more than two hours, Kimi is left out and the blend runs all four GLM runs as the 0.649
+one did; otherwise the pass's time is kept back from the GLM step and Kimi runs. Either way the
+reader is stopped at its time budget, so a slow session costs time and never the submission.
 
 **The reader itself is right (2026-12-31).** The check did finish, after 7.5 hours (one pass,
 26,818 seconds, 23,445 of them waiting for the files): all 800 passages scored, and every

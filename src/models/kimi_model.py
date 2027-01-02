@@ -54,17 +54,38 @@ class StoredHead:
 class GLMKimiBlend(TwoPrefixGLMBlend):
     """TwoPrefixGLMBlend with at most `max_runs` GLM runs, then the Kimi step.
 
-    `kimi_reserve_s` is kept back from the GLM step for Kimi: one pass over
-    its weights and the setup. If Kimi fails or runs out of time, the
-    predictions after the GLM step stand.
+    A pass of the Kimi reader takes as long as reading its 1.19 TB of
+    weights, and the sessions differ 20-fold in that: 0.04 GB/s on our GPU
+    sessions (7.5 hours a pass), 0.85 on a CPU session. So the read speed is
+    measured first, for 20 seconds. If a pass would take more than
+    `kimi_max_s`, Kimi is left out and every GLM run gets its time back;
+    otherwise the pass's time, and at least `kimi_reserve_s`, is kept back
+    from the GLM step. If Kimi fails or runs out of time, the predictions
+    after the GLM step stand.
     """
 
     def __init__(self, build_base, fraction=0.3, hours=8.0, margin_s=1800, max_runs=3, kimi_reserve_s=3600,
-                 kimi_member=MEMBER):  # fmt: skip
+                 kimi_max_s=7200, kimi_member=MEMBER):  # fmt: skip
         super().__init__(build_base, fraction=fraction, hours=hours, margin_s=margin_s)
         self.max_runs = max_runs
         self.kimi_reserve_s = kimi_reserve_s
+        self.kimi_max_s = kimi_max_s
         self.kimi_spec = json.loads(Path(kimi_member).read_text())
+
+    def kimi_pass_seconds(self):
+        """Seconds one Kimi pass would take in this session, or None if that is too long."""
+        from src.features import kimi
+
+        try:
+            speed = kimi.read_speed()
+        except Exception as error:
+            print(f"Kimi: read speed not measured ({error!r}); left out", flush=True)
+            return None
+        seconds = kimi.pass_seconds(speed)
+        kept = seconds <= self.kimi_max_s
+        print(f"Kimi: the weights read at {speed:.2f} GB/s, a pass would take {seconds / 3600:.1f} h; "
+              + ("kept" if kept else "left out, and its time goes to the GLM step"), flush=True)  # fmt: skip
+        return seconds if kept else None
 
     def left(self):
         return self.hours * 3600 - (time.time() - STARTED)
@@ -78,14 +99,17 @@ class GLMKimiBlend(TwoPrefixGLMBlend):
 
         order = np.argsort(-probs[:, GLM_LABELS].sum(axis=1), kind="stable")
         wanted = max(1, int(round(self.fraction * len(texts))))
-        kimi_wanted = max(1, int(round(self.kimi_spec["fraction"] * len(texts))))
+        pass_s = self.kimi_pass_seconds()
+        reserve = max(self.kimi_reserve_s, 1.1 * pass_s) if pass_s else 0
+        max_runs = self.max_runs if pass_s else len(RUNS)
+        kimi_wanted = max(1, int(round(self.kimi_spec["fraction"] * len(texts)))) if pass_s else 0
         kimi_rows = np.argsort(-probs[:, KIMI], kind="stable")[:kimi_wanted]
         # the reference run also scores the Kimi passages the GLM step would not
         extra = [i for i in kimi_rows if i not in set(order[:wanted])]
         extra_s = COST[REFERENCE[0]][1] * run_rows([texts[i] for i in extra], REFERENCE[1]).sum()
-        seconds = self.left() - self.margin_s - self.kimi_reserve_s - extra_s
+        seconds = self.left() - self.margin_s - reserve - extra_s
         ranked = [texts[i] for i in order]
-        for k in range(min(self.max_runs, len(RUNS)), 0, -1):
+        for k in range(min(max_runs, len(RUNS)), 0, -1):
             runs, count = RUNS[:k], min(wanted, affordable_runs(ranked, RUNS[:k], seconds))
             if count >= wanted // 2:
                 break
@@ -97,7 +121,7 @@ class GLMKimiBlend(TwoPrefixGLMBlend):
         tables, reference = {}, None
         for model, variant in runs if count else ():
             rows = [*chosen, *extra] if (model, variant) == REFERENCE else list(chosen)
-            budget = self.left() - self.margin_s / 2 - self.kimi_reserve_s
+            budget = self.left() - self.margin_s / 2 - reserve
             if budget <= 0:  # a budget of 0 would mean no limit
                 print(f"GLM: no time left for {model}/{variant}; using the runs that finished", flush=True)
                 break
@@ -120,18 +144,18 @@ class GLMKimiBlend(TwoPrefixGLMBlend):
         else:
             print("GLM: no usable run; the blend's predictions stand", flush=True)
 
-        if reference is not None:
+        if pass_s and reference is not None:
             try:
-                log_probs = self.kimi_step(texts, log_probs, kimi_rows, reference)
+                log_probs = self.kimi_step(texts, log_probs, kimi_rows, reference, pass_s)
             except Exception as error:
                 print(f"Kimi: failed ({error!r}); the predictions after the GLM step stand", flush=True)
-        else:
+        elif pass_s:
             print("Kimi: no reference run; skipped", flush=True)
         log_probs -= log_probs.max(axis=1, keepdims=True)
         out = np.exp(log_probs)
         return out / out.sum(axis=1, keepdims=True)
 
-    def kimi_step(self, texts, log_probs, kimi_rows, reference):
+    def kimi_step(self, texts, log_probs, kimi_rows, reference, pass_s):
         from src.features.kimi import score
 
         rows = [i for i in kimi_rows if str(i) in reference.index]  # most kimi-like first
@@ -140,7 +164,7 @@ class GLMKimiBlend(TwoPrefixGLMBlend):
         if not rows or budget <= 0:
             return log_probs
         ids = [str(i) for i in rows]
-        kimi = score([texts[i] for i in rows], "kimi_test", ids=ids, budget_s=budget).reindex(ids)
+        kimi = score([texts[i] for i in rows], "kimi_test", ids=ids, budget_s=budget, pass_s=int(pass_s)).reindex(ids)
         X = kimi_matrix(kimi, reference.reindex(ids))
         head = StoredHead(self.kimi_spec)
         complete = X[head.columns].notna().all(axis=1).to_numpy()

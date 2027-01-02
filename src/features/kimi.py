@@ -56,6 +56,25 @@ def find_kimi_weights(root="/kaggle/input"):
     return folders
 
 
+WEIGHTS_GB = 1190  # what one pass over the weights reads
+WORK_S = 3400  # a pass's own work on 800 passages: 26,818 s measured, less 23,445 s of waiting for the files
+
+
+def read_speed(seconds=20, root="/kaggle/input"):
+    """GB per second at which this session reads Kimi-K3's weights, the way the reader reads
+    them (32 streams of 8 MB pieces), measured for `seconds` on the largest files. Our GPU
+    sessions got 0.04 and a CPU session 0.85 (src/read_speed.py)."""
+    from src.read_speed import timed_read, whole
+
+    files = sorted(glob.glob(f"{root}/**/{WEIGHT_FILES}", recursive=True), key=os.path.getsize, reverse=True)[:4]
+    return timed_read([job for path in files for job in whole(path)], 32, seconds)
+
+
+def pass_seconds(speed):
+    """Seconds a pass takes at `speed` GB per second, reads and work counted one after the other."""
+    return WEIGHTS_GB / max(speed, 1e-6) + WORK_S
+
+
 def token_features(logp, entropy, second_moment, n_chars):
     """Features of one passage from its per-token scores, with ntl-segrun's definitions.
 

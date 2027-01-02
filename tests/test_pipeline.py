@@ -397,6 +397,7 @@ def test_kimi_features_are_read_back_from_the_readers_output(tmp_path):
 def test_kimi_step_changes_only_its_passages_and_a_failed_run_changes_none(monkeypatch):
     import src.features.glm as glm_features
     import src.features.kimi as kimi_features
+    from src.models.glm_model import GLM_LABELS
     from src.models.kimi_model import KIMI, GLMKimiBlend
     from src.segrun.features import one
 
@@ -404,7 +405,10 @@ def test_kimi_step_changes_only_its_passages_and_a_failed_run_changes_none(monke
         rng = np.random.default_rng(int(i))
         return np.column_stack([-3 * rng.random(40), 3 * rng.random(40), 12 * rng.random(40) + 9, rng.integers(0, 50, 40)])
 
+    glm_runs = []
+
     def glm_score(texts, model, out_dir, ids=None, **settings):
+        glm_runs.append((model, settings["variant"]))
         return pd.DataFrame.from_dict({i: one(scores_of(i), 300) for i in ids}, orient="index")
 
     def kimi_score(texts, out_dir, ids=None, **settings):
@@ -427,6 +431,7 @@ def test_kimi_step_changes_only_its_passages_and_a_failed_run_changes_none(monke
     texts = [f"passage number {i}" for i in range(60)]
     monkeypatch.setattr(glm_features, "score", glm_score)
     monkeypatch.setattr(kimi_features, "find_kimi_weights", lambda: [])
+    monkeypatch.setattr(kimi_features, "read_speed", lambda: 0.85)
     blend = GLMKimiBlend(Base, hours=1000).fit(texts, None)
     monkeypatch.setattr(kimi_features, "score", failing)
     without = blend.predict_proba(texts)
@@ -441,6 +446,15 @@ def test_kimi_step_changes_only_its_passages_and_a_failed_run_changes_none(monke
     others = np.delete(np.arange(len(LABELS)), KIMI)
     ratio = with_kimi[np.ix_(gate, others)] / without[np.ix_(gate, others)]
     assert np.allclose(ratio, ratio[:, :1])
+
+    # reads as slow as our GPU sessions': Kimi is not started, and the GLM step runs all four runs
+    assert len(glm_runs) == 6
+    monkeypatch.setattr(kimi_features, "read_speed", lambda: 0.04)
+    monkeypatch.setattr(kimi_features, "score", failing)
+    slow = blend.predict_proba(texts)
+    assert len(glm_runs) == 10 and np.allclose(slow.sum(axis=1), 1)
+    glm_gate = np.argsort(-Base.probs[:, GLM_LABELS].sum(axis=1), kind="stable")[: round(blend.fraction * 60)]
+    assert set(np.flatnonzero(~np.isclose(slow, Base.probs).all(axis=1))) <= set(glm_gate)
 
 
 def test_drop_flagged_removes_only_marked_passages():

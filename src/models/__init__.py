@@ -387,8 +387,11 @@ def build_pool_qwen8b_group_saved_blend():
 def build_pool_glm_kimi_blend():
     """The 0.649 blend before centring, with the GLM step on three runs and then the Kimi-K3
     step (src/models/kimi_model.py). On train.csv the fourth GLM run adds nothing (0.711 with
-    three or four), and its time goes to Kimi. Needs the 0.649 blend's inputs plus the output
-    of ntl-fit-pool-tfidf and all 8 parts of the Kaggle model andy2709/kimi-k3-int3-t4."""
+    three or four), and its time goes to Kimi. The Kimi step runs only if the session reads
+    its weights fast enough for a pass of at most two hours (a 20-second measurement); if not,
+    the blend is the 0.649 one with the saved TF-IDF samples and all four GLM runs. Needs the
+    0.649 blend's inputs plus the output of ntl-fit-pool-tfidf and all 8 parts of the Kaggle
+    model andy2709/kimi-k3-int3-t4."""
     return GLMKimiBlend(build_pool_qwen8b_group_saved_blend)
 
 

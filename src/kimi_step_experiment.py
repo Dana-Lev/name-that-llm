@@ -52,10 +52,14 @@ WEIGHTS = (0.5, 1.0, 1.5, 2.0, 2.5, 3.0)
 FRACTIONS = (0.15, 0.2, 0.25)  # 0.25 of 4,000 test passages is about one pass of the Kimi reader
 
 
-def blend_before_kimi(y, folds, tables, oof_dir="oof"):
-    """Log-probabilities of the 0.649 blend before the GLM step, and after it."""
-    members = {**LARGE_BLEND, **EXTRA_MEMBERS}
-    base = log_softmax(sum(w * np.log(np.load(f"{oof_dir}/{name}.npy") + EPS) for name, w in members.items() if w))
+def blend_before_kimi(y, folds, tables, oof_dir="oof", members=None, probs=None):
+    """Log-probabilities of the 0.649 blend before the GLM step, and after it. `members`
+    (name -> weight) replaces the blend's members; `probs` (name -> array) replaces a
+    member's stored out-of-fold probabilities."""
+    members = {**LARGE_BLEND, **EXTRA_MEMBERS} if members is None else members
+    load = lambda name: (probs or {}).get(name, None)  # noqa: E731
+    base = log_softmax(sum(w * np.log((np.load(f"{oof_dir}/{name}.npy") if load(name) is None else load(name)) + EPS)
+                           for name, w in members.items() if w))  # fmt: skip
     chosen = np.argsort(-np.exp(base[:, GLM_LABELS]).sum(axis=1), kind="stable")[: int(round(FRACTION * len(base)))]
     X = run_features({run: tables[run] for run in RUNS})
     complete = X.notna().all(axis=1).to_numpy()

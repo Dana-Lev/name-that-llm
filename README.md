@@ -513,7 +513,26 @@ drawn as before, both on the 483,000-passage pool (our stored scores from the ol
 Both models are saved.
 The DeBERTa run took 7.9 hours (two epochs, training loss 1.61 then 1.09) and scores 0.5917 on
 `train.csv`, which it never saw, against 0.5583 for the large DeBERTa in the 0.649 blend. What
-it adds inside the blend is not tested yet.
+it adds inside the blend was tested afterwards (`python -m src.deberta_large2_experiment`, on the
+blend with the two TF-IDF samples averaged, 0.7169):
+
+| New large DeBERTa | Old large DeBERTa | Base-size DeBERTa | Blend | Folds better |
+|---|---|---|---|---|
+| 0 | 1 | 0.5 | 0.7169 (the blend as it is) | |
+| 0.5 | 1 | 0.5 | 0.7128 | 2 of 5 |
+| 1 | 1 | 0.5 | 0.7058 | 0 of 5 |
+| 0.5 | 0 | 0.5 | 0.7187 | 3 of 5 |
+| 0.5 | 0 | 0 | 0.7217 (best of 24) | 2 of 5 |
+| weights picked on the other folds | | | 0.7135 | |
+
+So the better model alone (0.592 against 0.558) adds nothing here. The two large DeBERTas name
+the same model for 72% of the passages; added on top, the new one only gives the DeBERTa family
+more say than the blend's other members, and the score drops. In place of the old one it looks
+0.005 better at one setting, but in 2 of 5 folds only, and picking the weights honestly (on four
+folds, scored on the fifth) gives 0.7135, below the blend as it is. The blend stays unchanged.
+The lesson is the one from the TF-IDF samples: once the blend holds three Qwen readers and two
+DeBERTas trained on the same pool, another model of a kind it already has brings little, however
+good it is alone.
 
 **Two samples of the pool, averaged (2026-12-31).** In the 0.649 blend neither sample is better
 than the other: 0.7095 and 0.7084 on `train.csv` after the GLM step and centring, against 0.7109
